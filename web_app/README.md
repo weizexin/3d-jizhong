@@ -24,7 +24,7 @@ Vite 将生产文件写入 `dist/`。构建时会同步 Draco 解码器。将 `d
 
 ## 发布资源
 
-[地标文件](public/assets/landmarks.json)保存 73 个地标、8 个巡游关键帧、入口点和校园边界。浏览器场景采用 Three.js 的右手坐标系，Y 轴向上。
+[地标文件](public/assets/landmarks.json)保存 76 个地标、8 个巡游关键帧、入口点和校园边界。浏览器场景采用 Three.js 的右手坐标系，Y 轴向上。
 
 | 资源 | 用途 |
 | --- | --- |

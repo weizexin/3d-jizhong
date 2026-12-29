@@ -6208,6 +6208,162 @@
         "match": "用户手绘红框",
         "map_version": 31
       }
+    },
+    {
+      "id": "jizhong_boat",
+      "name": "纪中号木船",
+      "category": "other",
+      "zone": "zone_02_campus_modern",
+      "zone_asset": "assets/zones/academies_v50.glb",
+      "position": [
+        -197.775,
+        0.2,
+        -155.958
+      ],
+      "blender_position": [
+        -197.775,
+        155.958,
+        0.2
+      ],
+      "camera_pos": [
+        -219.0,
+        11.0,
+        -154.2
+      ],
+      "blender_camera_pos": [
+        -219.0,
+        154.2,
+        11.0
+      ],
+      "camera_target": [
+        -197.775,
+        2.0,
+        -155.958
+      ],
+      "blender_camera_target": [
+        -197.775,
+        155.958,
+        2.0
+      ],
+      "walk_pos": [
+        -192.229,
+        0.25,
+        -155.183
+      ],
+      "blender_walk_pos": [
+        -192.229,
+        155.183,
+        0.25
+      ],
+      "description": "逸仙湖东岸图书馆旁贴岸固定的木船。用户实拍显示其为露天灰褐色风化木船：船首与船尾上翘，水平板条船壳、开敞甲板、舷边栏柱，船底由固定支座托住；手绘导览图标注「纪中船」，条目 435 将「逸仙湖，纪中船」并列为校园风景。",
+      "survey": {
+        "match": "用户实拍-逸仙湖木船.jpg，辅以《中山纪念中学回忆录》手绘导览图与条目 435 定位",
+        "map_version": 31
+      }
+    },
+    {
+      "id": "huanxia_kapok",
+      "name": "浣霞亭旁两棵异木棉",
+      "category": "other",
+      "zone": "zone_02_campus_modern",
+      "zone_asset": "assets/zones/academies_v50.glb",
+      "position": [
+        -257.0,
+        0.6,
+        -181.0
+      ],
+      "blender_position": [
+        -257.0,
+        181.0,
+        0.6
+      ],
+      "camera_pos": [
+        -240.0,
+        7.0,
+        -165.0
+      ],
+      "blender_camera_pos": [
+        -240.0,
+        165.0,
+        7.0
+      ],
+      "camera_target": [
+        -257.0,
+        4.5,
+        -181.0
+      ],
+      "blender_camera_target": [
+        -257.0,
+        181.0,
+        4.5
+      ],
+      "walk_pos": [
+        -248.0,
+        0.4,
+        -170.0
+      ],
+      "blender_walk_pos": [
+        -248.0,
+        170.0,
+        0.4
+      ],
+      "description": "逸仙湖西岸、浣霞亭后方坡地上的两棵粉花异木棉。image233.jpeg 中红柱绿瓦水亭后可见两株开粉花的树；回忆录条目 435 记「浣霞亭旁的两棵异木棉，紫花风铃木」。",
+      "survey": {
+        "match": "《中山纪念中学回忆录》照片、手绘导览图与相邻题注",
+        "map_version": 31
+      }
+    },
+    {
+      "id": "shuxiang_bridge_lamp",
+      "name": "书香园拱桥球灯",
+      "category": "other",
+      "zone": "zone_02_campus_modern",
+      "zone_asset": "assets/zones/academies_v50.glb",
+      "position": [
+        -336.0,
+        -0.108,
+        234.8
+      ],
+      "blender_position": [
+        -336.0,
+        -234.8,
+        -0.108
+      ],
+      "camera_pos": [
+        -326.0,
+        5.6,
+        247.5
+      ],
+      "blender_camera_pos": [
+        -326.0,
+        -247.5,
+        5.6
+      ],
+      "camera_target": [
+        -333.3,
+        2.2,
+        227.0
+      ],
+      "blender_camera_target": [
+        -333.3,
+        -227.0,
+        2.2
+      ],
+      "walk_pos": [
+        -333.5,
+        0.26,
+        234.8
+      ],
+      "blender_walk_pos": [
+        -333.5,
+        -234.8,
+        0.26
+      ],
+      "description": "书香园白石拱桥南桥头西侧岸边（相邻园路旁）的乳白球罩路灯。image292.jpeg 与 image90.jpeg 均拍到桥头一侧的球形灯柱，紧邻条目 384「纪中最美的地方」的两张风景照。",
+      "survey": {
+        "match": "《中山纪念中学回忆录》照片、手绘导览图与相邻题注",
+        "map_version": 31
+      }
     }
   ],
   "tour_keyframes": [
