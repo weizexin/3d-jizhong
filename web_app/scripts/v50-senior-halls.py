@@ -33,7 +33,7 @@ PALETTE = {
 }
 
 
-def make_materials(linear):
+def make_materials(linear, *, textured=True):
     result = {}
     for key, (name, color, roughness) in PALETTE.items():
         material = bpy.data.materials.new(f'高三教学区 · {name}')
@@ -46,8 +46,9 @@ def make_materials(linear):
         if key == 'arts_aluminum':
             shader.inputs['Metallic'].default_value = .5
         result[key] = material
-    apply_arts_texture(result['arts_brick'], mosaic=False)
-    apply_arts_texture(result['arts_mosaic'], mosaic=True)
+    if textured:
+        apply_arts_texture(result['arts_brick'], mosaic=False)
+        apply_arts_texture(result['arts_mosaic'], mosaic=True)
     return result
 
 
@@ -172,7 +173,7 @@ def science_hall(geometry, mesh, collision, ring):
     mesh.polygon(perimeter_roof(geometry,mesh,ring,top+.13),top+.93,'roof')
 
 
-def arts_corridor(geometry, mesh, collision, a,b, *, portal=False):
+def arts_corridor(geometry, mesh, collision, a, b, *, portal=False, stair_opening=None):
     length = (b-a).length
     axis, out = (b-a).normalized(), normal(a,b)
 
@@ -224,10 +225,17 @@ def arts_corridor(geometry, mesh, collision, a,b, *, portal=False):
     for level in range(3):
         floor = grade+level*STOREY
         spans = ((0,opening[0]),(opening[1],length)) if portal and level == 0 else ((0,length),)
+        wall_spans = spans
+        if stair_opening is not None:
+            stair_start, stair_end = stair_opening
+            wall_spans = [(max(lo, start), min(hi, end))
+                          for lo, hi in spans for start, end in ((0, stair_start), (stair_end, length))]
+            strip(stair_start,stair_end,-ARTS_CORRIDOR-.075,floor+2.35,floor+STOREY-.26,.18,'arts_mosaic',solid=True)
         strip(0,length,-ARTS_CORRIDOR/2,floor-.31,floor,ARTS_CORRIDOR,'arts_concrete',solid=True)
         strip(0,length,-.01,floor-.32,floor+.045,.345,'arts_concrete')
+        for lo,hi in wall_spans:
+            strip(lo,hi,-ARTS_CORRIDOR-.075,floor,floor+STOREY-.26,.18,'arts_mosaic',solid=True)
         for lo,hi in spans:
-            strip(lo,hi,-ARTS_CORRIDOR-.075,floor,floor+STOREY-.26,.18,'arts_mosaic')
             if level == 0:
                 continue
             strip(lo,hi,-.04,floor+.025,floor+.78,.265,'arts_brick')
@@ -243,10 +251,10 @@ def arts_corridor(geometry, mesh, collision, a,b, *, portal=False):
                               .012,'arts_aluminum',6)
         for i in range(count):
             center = length*(i+.5)/count
-            if any(center-1.04 > lo and center+1.04 < hi for lo,hi in spans):
+            if any(center-1.04 > lo and center+1.04 < hi for lo,hi in wall_spans):
                 grille(center,floor)
             entrance = center-.305*length/count
-            if any(entrance-.56 > lo and entrance+.56 < hi for lo,hi in spans):
+            if any(entrance-.56 > lo and entrance+.56 < hi for lo,hi in wall_spans):
                 door(entrance,floor)
 
     top = grade+3*STOREY
@@ -270,9 +278,7 @@ def arts_corridor(geometry, mesh, collision, a,b, *, portal=False):
         strip(side+.39,side+1.78,-.085,top+1.11,top+1.80,.30,'arts_concrete')
 
 
-def arts_hall(geometry, mesh, collision, parts):
-    grade = ARTS_GRADE
-    top = grade+3*STOREY
+def arts_layout(geometry, parts):
     center = sum((p for ring in parts for p in ring), Vector((0,0)))/16
     short_edge = min((b-a for a,b in geometry.edges(parts[0])),key=lambda edge: edge.length)
     frame = geometry.Frame(center, short_edge if short_edge.y > 0 else -short_edge)
@@ -280,8 +286,22 @@ def arts_hall(geometry, mesh, collision, parts):
     width = max(abs(p.dot(frame.right)) for p in offsets)
     depth = max(abs(p.dot(frame.front)) for p in offsets)
     wing = short_edge.length
+    return frame, width, depth, wing
+
+
+def arts_hall(geometry, mesh, collision, parts):
+    from senior_science_stairs import build_stair
+
+    grade = ARTS_GRADE
+    top = grade+3*STOREY
+    frame, width, depth, wing = arts_layout(geometry, parts)
+    court_x, court_y = width-wing, depth-wing
+    center = frame.center
+    stair_x0, stair_x1 = 2.02, 5.92
+    stair_depth = court_y+ARTS_CORRIDOR
+    stair_end = depth-.51
     outer = frame.rect(0,0,2*width,2*depth)
-    inside = frame.rect(0,0,2*(width-wing),2*(depth-wing))[::-1]
+    inside = frame.rect(0,0,2*court_x,2*court_y)[::-1]
     def north_wall(a,b):
         return abs((b-a).dot(frame.front)) < .01 and ((a+b)/2-center).dot(frame.front) > 0
 
@@ -295,7 +315,21 @@ def arts_hall(geometry, mesh, collision, parts):
             geometry.beam(collision,at(p,top),at(q,top),.27,top-grade+.40,'brick')
     perimeter_roof(geometry,mesh,outer,top+.13)
     for a,b in geometry.edges(inside):
-        arts_corridor(geometry,mesh,collision,a,b,portal=north_wall(a,b))
+        portal = north_wall(a,b)
+        stair = (court_x+stair_x0+.17, court_x+stair_x1-.17) if portal else None
+        arts_corridor(geometry,mesh,collision,a,b,portal=portal,stair_opening=stair)
+
+    # The rectangular side slabs terminate at the inner corners. Fill the corner
+    # bays with matching slabs so the walking surface is a continuous ring.
+    for sx in (-1,1):
+        for sy in (-1,1):
+            corner = frame.rect(sx*(court_x+ARTS_CORRIDOR/2),sy*(court_y+ARTS_CORRIDOR/2),
+                                ARTS_CORRIDOR+.025,ARTS_CORRIDOR+.025)
+            for level in range(4):
+                floor = grade+level*STOREY
+                mesh.prism(corner,floor-.31,floor,'arts_concrete')
+                if level < 3:
+                    collision.prism(corner,floor-.31,floor,'arts_concrete')
 
     def block(x,y,w,d,dx=0,dy=0):
         collision.prism(frame.rect(x+dx/2,y+dy/2,w-abs(dx),d-abs(dy)),grade-.40,top,'brick')
@@ -304,10 +338,30 @@ def arts_hall(geometry, mesh, collision, parts):
     block(0,-depth+wing/2,2*width,wing,dy=-ARTS_CORRIDOR)
     for side in (-1,1):
         block(side*(width-wing/2),0,wing,2*(depth-wing),dx=side*ARTS_CORRIDOR)
-        block(side*(width+1.60)/2,depth-wing/2,width-1.60,wing,dy=ARTS_CORRIDOR)
+    for lo,hi in ((-width,-1.60),(1.60,stair_x0),(stair_x1,width)):
+        block((lo+hi)/2,depth-wing/2,hi-lo,wing,dy=ARTS_CORRIDOR)
+    mesh.polygon(frame.rect((stair_x0+stair_x1)/2,depth-wing/2,stair_x1-stair_x0,wing),top+.855,'roof')
+    stair_extent = frame.rect((stair_x0+stair_x1)/2,(stair_end+depth)/2,
+                              stair_x1-stair_x0,depth-stair_end)
+    for part in (mesh,collision):
+        part.prism(stair_extent,grade-.4,top,'arts_mosaic')
+
+    for part in (mesh,collision):
+        part.prism(frame.rect((stair_x0+stair_x1)/2,(stair_depth+stair_end)/2,
+                              stair_x1-stair_x0,stair_end-stair_depth),grade-.24,grade,'arts_concrete')
+    # Reuse the two-flight stair profile and its matching collision ramps.
+    # Use the arts corridor's original finish palette on the shared stair kit.
+    from types import SimpleNamespace
+    finishes = {'stone':'arts_concrete', 'metal':'arts_aluminum'}
+    def stair_mesh(part):
+        return SimpleNamespace(prism=lambda points,low,high,material: part.prism(points,low,high,finishes[material]))
+    flights = build_stair(geometry,stair_mesh(mesh),stair_mesh(collision),frame,
+                          (stair_x0,stair_x1,stair_depth-.018,stair_end),
+                          grade,STOREY,3,door_on_north=False)
     bridge_depth = wing-ARTS_CORRIDOR
     collision.prism(frame.rect(0,depth-bridge_depth/2,3.20,bridge_depth),grade+2.84,top,'brick')
     mesh.polygon(frame.rect(0,depth-wing/2,3.20,wing),top+.855,'roof')
+    return flights
 
 
 def build_senior_halls(visible_scene, collision_scene, map_path, transform, geometry):

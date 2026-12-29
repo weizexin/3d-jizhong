@@ -11,7 +11,7 @@ export function resolveAppBaseUrl(): string {
 }
 
 const appBase = resolveAppBaseUrl();
-export const CAMPUS_ASSET_REVISION = 'campus-noted-model-refinements-v1';
+export const CAMPUS_ASSET_REVISION = 'campus-science-zheshen-galleries-v2';
 
 export function resolveAssetUrl(path: string): string {
   return new URL(path, appBase).href;

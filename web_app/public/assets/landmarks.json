@@ -2976,7 +2976,7 @@
       "zone_asset": "assets/zones/zone_02_campus_modern.glb",
       "position": [
         -158.1,
-        0.04,
+        2.73,
         -35.267
       ],
       "camera_pos": [
@@ -2989,11 +2989,11 @@
         8.0,
         -35.267
       ],
-      "description": "庆龄广场侧的旧科学馆，沿确认图的折角轮廓建模。",
+      "description": "靠初中教学楼侧从低坪登上一楼，向上半层到二楼。科学馆门廊从二楼平接校友楼方向的上广场。五层之上为屋顶平台和天文台。",
       "blender_position": [
         -158.1,
         35.267,
-        0.04
+        2.73
       ],
       "blender_camera_pos": [
         -128.1,
@@ -3014,14 +3014,14 @@
         ]
       },
       "walk_pos": [
-        -157.9,
-        -0.125,
-        -22.0
+        -196.1,
+        0.04,
+        -42.7
       ],
       "blender_walk_pos": [
-        -157.9,
-        22.0,
-        -0.125
+        -196.1,
+        42.7,
+        0.04
       ]
     },
     {
@@ -4123,46 +4123,46 @@
       "zone": "zone_02_campus_modern",
       "position": [
         -146.60584,
-        0.28,
+        3.98,
         -356.84711
       ],
       "blender_position": [
         -146.60584,
         356.84711,
-        0.28
+        3.98
       ],
       "camera_pos": [
-        -203.13616,
-        16,
-        -377.5889
+        -222.2,
+        6.15,
+        -326.75
       ],
       "blender_camera_pos": [
-        -203.13616,
-        377.5889,
-        16
+        -222.2,
+        326.75,
+        6.15
       ],
       "camera_target": [
-        -163.00761,
-        9,
-        -345.19932
+        -163.493,
+        7.3,
+        -329.896
       ],
       "blender_camera_target": [
-        -163.00761,
-        345.19932,
-        9
+        -163.493,
+        329.896,
+        7.3
       ],
       "walk_pos": [
-        -167.37351,
-        -0.2,
-        -345.16698
+        -164.518,
+        3.98,
+        -333.189
       ],
       "blender_walk_pos": [
-        -167.37351,
-        345.16698,
-        -0.2
+        -164.518,
+        333.189,
+        3.98
       ],
       "zone_asset": "assets/zones/academies_v50.glb",
-      "description": "面向哲生广场，宽石阶通向入口柱廊。餐厅是红砖和大格窗立面，上方男生宿舍有三排可见的连续阳台。",
+      "description": "第一饭堂面向哲生广场。两段并列石阶经中间平台接入红砖柱廊，上方是宿舍阳台。",
       "survey": {
         "id": 56,
         "map_version": 31,
@@ -6381,118 +6381,6 @@
       }
     },
     {
-      "id": "old_science_lab_1",
-      "name": "旧科学馆1楼电脑室",
-      "category": "teaching",
-      "zone": "zone_02_campus_modern",
-      "zone_asset": "assets/zones/zone_02_campus_modern.glb",
-      "position": [
-        -138.7,
-        0.04,
-        -35.35
-      ],
-      "walk_pos": [
-        -134.23,
-        0.055,
-        -35.35
-      ],
-      "camera_pos": [
-        -134.23,
-        1.69,
-        -35.35
-      ],
-      "camera_target": [
-        -145.1,
-        1.69,
-        -35.35
-      ],
-      "description": "球形天文台下的电脑室。双人桌上有显示器、键盘和主机，最前方是讲台。"
-    },
-    {
-      "id": "old_science_lab_2",
-      "name": "旧科学馆2楼电脑室",
-      "category": "teaching",
-      "zone": "zone_02_campus_modern",
-      "zone_asset": "assets/zones/zone_02_campus_modern.glb",
-      "position": [
-        -138.7,
-        5.125,
-        -35.35
-      ],
-      "walk_pos": [
-        -134.23,
-        5.14,
-        -35.35
-      ],
-      "camera_pos": [
-        -134.23,
-        6.775,
-        -35.35
-      ],
-      "camera_target": [
-        -145.1,
-        6.775,
-        -35.35
-      ],
-      "description": "球形天文台下的电脑室。双人桌上有显示器、键盘和主机，最前方是讲台。"
-    },
-    {
-      "id": "old_science_lab_3",
-      "name": "旧科学馆3楼电脑室",
-      "category": "teaching",
-      "zone": "zone_02_campus_modern",
-      "zone_asset": "assets/zones/zone_02_campus_modern.glb",
-      "position": [
-        -138.7,
-        8.675,
-        -35.35
-      ],
-      "walk_pos": [
-        -134.23,
-        8.69,
-        -35.35
-      ],
-      "camera_pos": [
-        -134.23,
-        10.325,
-        -35.35
-      ],
-      "camera_target": [
-        -145.1,
-        10.325,
-        -35.35
-      ],
-      "description": "球形天文台下的电脑室。双人桌上有显示器、键盘和主机，最前方是讲台。"
-    },
-    {
-      "id": "old_science_lab_4",
-      "name": "旧科学馆4楼电脑室",
-      "category": "teaching",
-      "zone": "zone_02_campus_modern",
-      "zone_asset": "assets/zones/zone_02_campus_modern.glb",
-      "position": [
-        -138.7,
-        12.225,
-        -35.35
-      ],
-      "walk_pos": [
-        -134.23,
-        12.24,
-        -35.35
-      ],
-      "camera_pos": [
-        -134.23,
-        13.875,
-        -35.35
-      ],
-      "camera_target": [
-        -145.1,
-        13.875,
-        -35.35
-      ],
-      "description": "球形天文台下的电脑室。双人桌上有显示器、键盘和主机，最前方是讲台。"
-    },
-    {
       "id": "senior_science_floor_1",
       "name": "高三理科楼1楼教室与内廊",
       "category": "teaching",
@@ -6603,6 +6491,418 @@
         -303.46845
       ],
       "description": "四层 U 形理科楼的院侧红砖护墙外廊。两翼共五间教室，靠山的一端是办公室。"
+    },
+    {
+      "id": "old_science_lab_1",
+      "name": "旧科学馆1楼电脑室",
+      "category": "teaching",
+      "zone": "zone_02_campus_modern",
+      "zone_asset": "assets/zones/zone_02_campus_modern.glb",
+      "position": [
+        -138.2,
+        2.73,
+        -33.5
+      ],
+      "walk_pos": [
+        -136.06,
+        2.73,
+        -35.8
+      ],
+      "camera_pos": [
+        -133.5,
+        4.35,
+        -33.68
+      ],
+      "camera_target": [
+        -143.12,
+        3.75,
+        -31.55
+      ],
+      "description": "科学馆机房实拍外观，蓝色电脑桌、白色塑料包边、绿窗帘、吊灯与壁扇。"
+    },
+    {
+      "id": "old_science_lab_2",
+      "name": "旧科学馆2楼电脑室",
+      "category": "teaching",
+      "zone": "zone_02_campus_modern",
+      "zone_asset": "assets/zones/zone_02_campus_modern.glb",
+      "position": [
+        -138.2,
+        5.14,
+        -33.5
+      ],
+      "walk_pos": [
+        -136.06,
+        5.14,
+        -35.8
+      ],
+      "camera_pos": [
+        -133.5,
+        6.76,
+        -33.68
+      ],
+      "camera_target": [
+        -143.12,
+        6.16,
+        -31.55
+      ],
+      "description": "科学馆机房实拍外观，蓝色电脑桌、白色塑料包边、绿窗帘、吊灯与壁扇。"
+    },
+    {
+      "id": "old_science_lab_3",
+      "name": "旧科学馆3楼电脑室",
+      "category": "teaching",
+      "zone": "zone_02_campus_modern",
+      "zone_asset": "assets/zones/zone_02_campus_modern.glb",
+      "position": [
+        -138.2,
+        8.69,
+        -33.5
+      ],
+      "walk_pos": [
+        -136.06,
+        8.69,
+        -35.8
+      ],
+      "camera_pos": [
+        -133.5,
+        10.309999999999999,
+        -33.68
+      ],
+      "camera_target": [
+        -143.12,
+        9.709999999999999,
+        -31.55
+      ],
+      "description": "科学馆机房实拍外观，蓝色电脑桌、白色塑料包边、绿窗帘、吊灯与壁扇。"
+    },
+    {
+      "id": "old_science_lab_4",
+      "name": "旧科学馆4楼电脑室",
+      "category": "teaching",
+      "zone": "zone_02_campus_modern",
+      "zone_asset": "assets/zones/zone_02_campus_modern.glb",
+      "position": [
+        -138.2,
+        12.24,
+        -33.5
+      ],
+      "walk_pos": [
+        -136.06,
+        12.24,
+        -35.8
+      ],
+      "camera_pos": [
+        -133.5,
+        13.86,
+        -33.68
+      ],
+      "camera_target": [
+        -143.12,
+        13.26,
+        -31.55
+      ],
+      "description": "科学馆机房实拍外观，蓝色电脑桌、白色塑料包边、绿窗帘、吊灯与壁扇。"
+    },
+    {
+      "id": "old_science_lab_5",
+      "name": "旧科学馆5楼电脑室",
+      "category": "teaching",
+      "zone": "zone_02_campus_modern",
+      "zone_asset": "assets/zones/zone_02_campus_modern.glb",
+      "position": [
+        -138.2,
+        15.79,
+        -33.5
+      ],
+      "walk_pos": [
+        -136.06,
+        15.79,
+        -35.8
+      ],
+      "camera_pos": [
+        -133.5,
+        17.41,
+        -33.68
+      ],
+      "camera_target": [
+        -143.12,
+        16.81,
+        -31.55
+      ],
+      "description": "科学馆机房实拍外观，蓝色电脑桌、白色塑料包边、绿窗帘、吊灯与壁扇。"
+    },
+    {
+      "id": "old_science_upper_landing",
+      "name": "旧科学馆二楼校友楼侧入口",
+      "category": "teaching",
+      "zone": "zone_02_campus_modern",
+      "zone_asset": "assets/zones/zone_02_campus_modern.glb",
+      "position": [
+        -127.65,
+        5.14,
+        -39.23
+      ],
+      "description": "正门带浅灰三角门廊，朝向校友楼和牌坊，同标高接庆龄广场上层。",
+      "blender_camera_pos": [
+        -114,
+        39,
+        7.65
+      ],
+      "blender_camera_target": [
+        -132.05,
+        39.25,
+        11
+      ],
+      "survey": {
+        "id": 43,
+        "map_version": 31,
+        "match": "图上明确标注",
+        "footprints": [
+          630760441
+        ]
+      },
+      "walk_pos": [
+        -127.65,
+        5.14,
+        -39.23
+      ],
+      "camera_pos": [
+        -114,
+        7.65,
+        -39
+      ],
+      "camera_target": [
+        -132.05,
+        11,
+        -39.25
+      ],
+      "blender_position": [
+        -127.65,
+        39.23,
+        5.14
+      ],
+      "blender_walk_pos": [
+        -127.65,
+        39.23,
+        5.14
+      ]
+    },
+    {
+      "id": "old_science_court_stairs",
+      "name": "旧科学馆崖边篮球场楼梯",
+      "category": "teaching",
+      "zone": "zone_02_campus_modern",
+      "zone_asset": "assets/zones/zone_02_campus_modern.glb",
+      "position": [
+        -135.48,
+        5.14,
+        -21.1
+      ],
+      "description": "沿旧科学馆外侧平台到球场边缘，28级楼梯下至球场低坪。",
+      "blender_camera_pos": [
+        -115,
+        10.7,
+        15
+      ],
+      "blender_camera_target": [
+        -140,
+        18.5,
+        2.16
+      ],
+      "survey": {
+        "id": 43,
+        "map_version": 31,
+        "match": "图上明确标注",
+        "footprints": [
+          630760441
+        ]
+      },
+      "walk_pos": [
+        -135.48,
+        5.14,
+        -21.1
+      ],
+      "camera_pos": [
+        -115,
+        15,
+        -10.7
+      ],
+      "camera_target": [
+        -140,
+        2.16,
+        -18.5
+      ],
+      "blender_position": [
+        -135.48,
+        21.1,
+        5.14
+      ],
+      "blender_walk_pos": [
+        -135.48,
+        21.1,
+        5.14
+      ]
+    },
+    {
+      "id": "old_science_roof",
+      "name": "旧科学馆屋顶天文台",
+      "category": "teaching",
+      "zone": "zone_02_campus_modern",
+      "zone_asset": "assets/zones/zone_02_campus_modern.glb",
+      "position": [
+        -147.8,
+        19.34,
+        -40.7
+      ],
+      "description": "第五层上面的屋顶平台，方形小教室和圆顶天文台在屋顶上。",
+      "blender_camera_pos": [
+        -133,
+        43,
+        25
+      ],
+      "blender_camera_target": [
+        -142.3,
+        38.6,
+        22.3
+      ],
+      "survey": {
+        "id": 43,
+        "map_version": 31,
+        "match": "图上明确标注",
+        "footprints": [
+          630760441
+        ]
+      },
+      "walk_pos": [
+        -147.8,
+        19.34,
+        -40.7
+      ],
+      "camera_pos": [
+        -133,
+        25,
+        -43
+      ],
+      "camera_target": [
+        -142.3,
+        22.3,
+        -38.6
+      ],
+      "blender_position": [
+        -147.8,
+        40.7,
+        19.34
+      ],
+      "blender_walk_pos": [
+        -147.8,
+        40.7,
+        19.34
+      ]
+    },
+    {
+      "id": "senior_arts_gallery_2",
+      "name": "高三文科楼2楼外廊",
+      "category": "teaching",
+      "zone": "zone_02_campus_modern",
+      "zone_asset": "assets/zones/academies_v50.glb",
+      "position": [
+        -298.8428,
+        3.77,
+        -256.3108
+      ],
+      "walk_pos": [
+        -298.8428,
+        3.77,
+        -256.3108
+      ],
+      "camera_pos": [
+        -311.77847,
+        5.38,
+        -256.40267
+      ],
+      "camera_target": [
+        -301.00035,
+        5.32,
+        -256.09974
+      ],
+      "description": "高三文科楼环绕中庭的红砖护墙外廊，可经转折楼梯上下。"
+    },
+    {
+      "id": "senior_arts_gallery_3",
+      "name": "高三文科楼3楼外廊",
+      "category": "teaching",
+      "zone": "zone_02_campus_modern",
+      "zone_asset": "assets/zones/academies_v50.glb",
+      "position": [
+        -298.8428,
+        7.32,
+        -256.3108
+      ],
+      "walk_pos": [
+        -298.8428,
+        7.32,
+        -256.3108
+      ],
+      "camera_pos": [
+        -311.77847,
+        8.93,
+        -256.40267
+      ],
+      "camera_target": [
+        -301.00035,
+        8.87,
+        -256.09974
+      ],
+      "description": "高三文科楼环绕中庭的红砖护墙外廊，可经转折楼梯上下。"
+    },
+    {
+      "id": "zheshen_square",
+      "name": "哲生广场",
+      "category": "teaching",
+      "zone": "zone_02_campus_modern",
+      "zone_asset": "assets/zones/zone_02_campus_modern.glb",
+      "position": [
+        -215.0,
+        1.62,
+        -320.0
+      ],
+      "walk_pos": [
+        -209.8,
+        1.62,
+        -326.8
+      ],
+      "camera_pos": [
+        -222.2,
+        6.15,
+        -326.75
+      ],
+      "camera_target": [
+        -163.493,
+        7.3,
+        -329.896
+      ],
+      "description": "位于高三理科楼、旧艺术馆与第一饭堂之间。铺石广场与理科楼首层同高，两段台阶通往第一饭堂。",
+      "blender_position": [
+        -215.0,
+        320.0,
+        1.62
+      ],
+      "blender_walk_pos": [
+        -209.8,
+        326.8,
+        1.62
+      ],
+      "blender_camera_pos": [
+        -222.2,
+        326.75,
+        6.15
+      ],
+      "blender_camera_target": [
+        -163.493,
+        329.896,
+        7.3
+      ]
     }
   ],
   "tour_keyframes": [
@@ -6935,59 +7235,59 @@
     },
     "zone_02_campus_modern.glb": {
       "path": "web_app/public/assets/zones/zone_02_campus_modern.glb",
-      "bytes": 4764788,
-      "size_mb": 4.544,
-      "size_mb_decimal": 4.765,
-      "faces": 716250,
-      "objects": 212,
-      "materials_count": 215,
+      "bytes": 5012256,
+      "size_mb": 4.78,
+      "size_mb_decimal": 5.012,
+      "faces": 757166,
+      "objects": 221,
+      "materials_count": 258,
       "draco_enabled": true,
       "max_bytes_limit": 25000000,
       "max_faces_limit": null,
-      "sha256": "ac829d517621f090cb8c6dae85f0c0b54166b203358370e2c042f2c37be79357"
+      "sha256": "b2ae673d9c601767b2a52143f939e1445c4789addbf21768d155cfa796943f06"
     },
     "zone_03_foliage.glb": {
       "path": "web_app/public/assets/zones/zone_03_foliage.glb",
-      "bytes": 4802600,
-      "size_mb": 4.58,
-      "size_mb_decimal": 4.803,
-      "faces": 237861,
-      "objects": 178,
+      "bytes": 4747452,
+      "size_mb": 4.528,
+      "size_mb_decimal": 4.747,
+      "faces": 231920,
+      "objects": 177,
       "materials_count": 34,
       "draco_enabled": true,
       "max_bytes_limit": 15000000,
       "max_faces_limit": 400000,
-      "sha256": "b9ea2763b1fece1932267bef8563de32a8c892a70f31a2fb53a1ba381ffc9d1c"
+      "sha256": "94a8c05bab6728da8acf316c2145f55c24ecbda39720ec67b0a772d141dcb66c"
     },
     "campus_collider.glb": {
       "path": "web_app/public/assets/colliders/campus_collider.glb",
-      "bytes": 517860,
-      "size_mb": 0.494,
-      "size_mb_decimal": 0.518,
-      "faces": 149512,
-      "objects": 103,
+      "bytes": 610900,
+      "size_mb": 0.583,
+      "size_mb_decimal": 0.611,
+      "faces": 164968,
+      "objects": 107,
       "materials_count": 0,
       "draco_enabled": true,
       "max_bytes_limit": 8000000,
       "max_faces_limit": 180000,
-      "sha256": "834b8514345f849ab185403a55e5a726e78a1310194a5088c772c0df44240dcc"
+      "sha256": "e3eaab55bd6fb3cff0bace53d8c3d0d335e02f518566e0beb9a51dd11eff1a06"
     },
     "academies_v50.glb": {
-      "bytes": 12731424,
-      "size_mb": 12.142,
-      "size_mb_decimal": 12.731,
-      "sha256": "b784d9efcf007340a7c7273e5ca226dc0c25e4e27751a0c54eb746f28f30c6ea",
-      "faces": 2287717,
-      "objects": 99,
-      "materials_count": 406
+      "bytes": 12894920,
+      "size_mb": 12.298,
+      "size_mb_decimal": 12.895,
+      "sha256": "2088559c4b1b658e2625d788bf874af967b67fca7e3105badf7742c6529d339c",
+      "faces": 2303619,
+      "objects": 102,
+      "materials_count": 414
     },
     "academies_v50_collider.glb": {
-      "bytes": 1750360,
-      "size_mb": 1.669,
-      "size_mb_decimal": 1.75,
-      "sha256": "dab9c16bcd0351a29c42208b6cb58d5634c573f310d49ccf13f4bb9bd77843d5",
-      "faces": 329102,
-      "objects": 62,
+      "bytes": 1757752,
+      "size_mb": 1.676,
+      "size_mb_decimal": 1.758,
+      "sha256": "4cd51ea5e0ec8d75ab33fd41539df9cf32a3fe48eb5b599c5d8afae23aa6a63a",
+      "faces": 329972,
+      "objects": 63,
       "materials_count": 0
     }
   },
@@ -7247,8 +7547,11 @@
         "to_x": -110.0
       },
       "old_science_floor_elevations_m": [
-        0.04,
-        5.14
+        2.73,
+        5.14,
+        8.69,
+        12.24,
+        15.79
       ],
       "boys_district_one_elevation_m": 5.14,
       "roundabout_to_motto_ramp": {
@@ -8422,6 +8725,180 @@
       "double_desks_per_row": 4,
       "rows": 7,
       "seats_per_classroom": 56
+    },
+    "old_science_hall": {
+      "classroom_storeys": 5,
+      "raised_first_storey": 2.73,
+      "roof_access_m": 19.34,
+      "east_portico_elevation_m": 5.14,
+      "survey_outline_blender": [
+        [
+          -183.6938,
+          24.2092
+        ],
+        [
+          -140.5285,
+          25.6664
+        ],
+        [
+          -140.6553,
+          28.6051
+        ],
+        [
+          -131.6605,
+          28.905
+        ],
+        [
+          -132.4663,
+          49.5376
+        ],
+        [
+          -145.9355,
+          49.0801
+        ],
+        [
+          -145.6906,
+          42.7161
+        ],
+        [
+          -150.7841,
+          42.5391
+        ],
+        [
+          -150.6411,
+          38.94
+        ],
+        [
+          -173.2724,
+          38.1827
+        ],
+        [
+          -173.6636,
+          48.3131
+        ],
+        [
+          -184.6281,
+          47.9478
+        ]
+      ],
+      "court_stair_blender": [
+        [
+          -135.48,
+          11.66,
+          0.04
+        ],
+        [
+          -135.48,
+          20.05,
+          5.14
+        ]
+      ],
+      "continuous_alumni_yard": true
+    },
+    "senior_arts_gallery": {
+      "floors": [
+        [
+          -298.8428,
+          3.77,
+          -256.3108
+        ],
+        [
+          -298.8428,
+          7.32,
+          -256.3108
+        ]
+      ],
+      "source": "文科楼回忆录实拍与现有口字形轮廓"
+    },
+    "zheshen_square": {
+      "survey_buildings": [
+        630760451,
+        630760450,
+        630760479,
+        630760481
+      ],
+      "outline_source": "第31版相邻建筑及哲生广场西侧支路线；广场边线按实拍和净空拟合",
+      "pavement_outline_blender": [
+        [
+          -249.45,
+          300.12
+        ],
+        [
+          -242.3,
+          286.01
+        ],
+        [
+          -209.15,
+          284.89
+        ],
+        [
+          -197.15,
+          293.2
+        ],
+        [
+          -193.35,
+          311.43
+        ],
+        [
+          -182.44,
+          311.9
+        ],
+        [
+          -182.42,
+          354.95
+        ],
+        [
+          -220.2,
+          354.44
+        ],
+        [
+          -246.75,
+          348.99
+        ]
+      ],
+      "plaza_elevation_m": 1.62,
+      "middle_landing_elevation_m": 2.65,
+      "canteen_elevation_m": 3.98,
+      "stair_risers": [
+        6,
+        8
+      ],
+      "clear_stair_widths_m": [
+        6.15,
+        5.95,
+        6.18,
+        5.98,
+        6.38
+      ],
+      "centerline": [
+        [
+          -182.218,
+          1.62,
+          -333.057
+        ],
+        [
+          -174.468,
+          2.65,
+          -333.115
+        ],
+        [
+          -164.518,
+          3.98,
+          -333.189
+        ]
+      ],
+      "render_camera": {
+        "eye": [
+          -222.2,
+          6.15,
+          -326.75
+        ],
+        "target": [
+          -163.493,
+          7.3,
+          -329.896
+        ]
+      }
     }
   },
   "horizontal_scale": 1.078
