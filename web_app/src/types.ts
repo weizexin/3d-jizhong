@@ -77,3 +77,17 @@ export interface Pose2D {
   z: number;
   yaw: number;
 }
+
+export interface PaletteEntry {
+  baseColor: [number, number, number];
+  roughness: number;
+  metalness: number;
+  emissive: [number, number, number];
+  emissiveKind: 0 | 1 | 2 | 3;
+}
+
+export interface PaletteData {
+  version: number;
+  count: number;
+  entries: PaletteEntry[];
+}

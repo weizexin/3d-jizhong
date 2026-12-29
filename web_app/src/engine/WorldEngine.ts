@@ -1,9 +1,11 @@
 import * as THREE from 'three';
 import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import type {
   Landmark,
   LandmarksData,
+  PaletteData,
   PlayerMode,
   Pose2D,
   ProjectedLandmark,
@@ -17,6 +19,7 @@ import { AmbientAudio } from './AmbientAudio';
 import { AtmosphereParticles } from './AtmosphereParticles';
 import { LandmarkBeacon } from './LandmarkBeacon';
 import { NightAccents } from './NightAccents';
+import { CampusPaletteMaterial, isPaletteMesh } from './PaletteMaterial';
 import { PhysicsWorld } from './PhysicsWorld';
 import { PlayerController, type VirtualAction } from './PlayerController';
 import { SkyDome } from './SkyDome';
@@ -54,6 +57,7 @@ const COLLIDER_ASSET = resolveAssetUrl(`assets/colliders/campus_collider.glb?rev
 const ACADEMIES_ASSET = resolveAssetUrl(`assets/zones/academies_v50.glb?rev=${CAMPUS_ASSET_REVISION}`);
 const ACADEMIES_COLLIDER_ASSET = resolveAssetUrl(`assets/colliders/academies_v50_collider.glb?rev=${CAMPUS_ASSET_REVISION}`);
 const LANDMARKS_ASSET = resolveAssetUrl(`assets/landmarks.json?rev=${CAMPUS_ASSET_REVISION}`);
+const TILE_MANIFEST_ASSET = resolveAssetUrl('assets/assets-manifest.json');
 const DRACO_PATH = resolveAssetUrl('draco/');
 const BACKGROUND_ZONES = ['zone_02_campus_modern', 'zone_03_foliage'] as const;
 type BackgroundZone = typeof BACKGROUND_ZONES[number];
@@ -70,6 +74,7 @@ const TAP_DISTANCE = 6;
 const TAP_DURATION = 350;
 const LANDMARK_PICK_RADIUS_SQUARED = 38 ** 2;
 const ENV_TRANSITION_SECONDS = 2.4;
+const TILE_REDRAW_INTERVAL_MS = 350;
 const PIXEL_RATIO_CAPS: Record<QualityPreset, number> = { smooth: 1, balanced: 1.5, ultra: 2 };
 
 interface EmissiveEntry {
@@ -77,6 +82,22 @@ interface EmissiveEntry {
   baseIntensity: number;
   hadEmissive: boolean;
   kind: 'lamp' | 'glass' | 'tail' | 'other';
+}
+
+interface CampusTile {
+  id: string;
+  zone: ZoneId;
+  url: string;
+  priority: number;
+  completeInShell?: boolean;
+}
+
+interface CampusTileManifest {
+  version: number;
+  compression?: 'gzip';
+  palette: { url: string };
+  macroShell: { url: string };
+  tiles: CampusTile[];
 }
 
 function easeInOutCubic(t: number): number {
@@ -142,7 +163,14 @@ export class WorldEngine {
   private readonly tmpVector = new THREE.Vector3();
   private readonly raycaster = new THREE.Raycaster();
   private readonly pointerNdc = new THREE.Vector2();
-  private readonly pickableMeshes: THREE.Mesh[] = [];
+  private readonly pickableMeshes = new Set<THREE.Mesh>();
+  private readonly shellTiles = new Map<string, THREE.Object3D>();
+  private readonly pendingTiles: { tile: CampusTile; group: THREE.Object3D; done: () => void }[] = [];
+  private palette: CampusPaletteMaterial | null = null;
+  private firstFrame = true;
+  private fullDetailFrame = false;
+  private tileFramePending = false;
+  private lastTileFrame = 0;
   private readonly meshZones = new WeakMap<THREE.Object3D, ZoneId>();
   private tapStart: { id: number; x: number; y: number; time: number } | null = null;
 
@@ -195,92 +223,10 @@ export class WorldEngine {
 
       this.callbacks.onProgress?.(0.02, '正在读取校园地标清单…');
 
-      const core = ZONE_ASSETS.zone_01_heritage_core;
-      const downloads = new Map<string, { received: number; total: number }>();
-      const track = (url: string): DownloadProgress => (received, total) => {
-        downloads.set(url, { received, total });
-        const entries = [...downloads.values()];
-        const loadedBytes = entries.reduce((sum, entry) => sum + entry.received, 0);
-        const totalBytes = entries.reduce((sum, entry) => sum + entry.total, 0);
-        const progress = totalBytes ? loadedBytes / totalBytes * 0.82 : 0.02;
-        this.callbacks.onProgress?.(Math.min(0.84, Math.max(0.02, progress)),
-          '正在下载中轴区与碰撞模型…', loadedBytes, entries.length === 3 ? totalBytes : 0);
-      };
-
-      // 先并行启动三份首屏模型。首屏下载后，外围模型传输和首屏解码可以重叠。
-      const coreTransfer = this.downloadModel(core, track(core));
-      const baseTransfer = this.downloadModel(COLLIDER_ASSET, track(COLLIDER_ASSET));
-      const academyCollisionTransfer = this.downloadModel(ACADEMIES_COLLIDER_ASSET, track(ACADEMIES_COLLIDER_ASSET));
-      const startupTransfers = Promise.all([coreTransfer, baseTransfer, academyCollisionTransfer]);
-      const backgroundTransfers = startupTransfers.then(() => this.startBackgroundTransfers(), () => null);
-      const [data, physics, [coreBytes, baseBytes, academyCollisionBytes]] = await Promise.all([
-        this.withRetry('读取地标清单', () => this.loadLandmarks()),
-        this.withRetry('初始化物理引擎', () => PhysicsWorld.create()).then((world) => {
-          if (this.assetRequests.signal.aborted) {
-            world.dispose();
-            throw new Error('物理初始化已取消');
-          }
-          this.physics = world;
-          return world;
-        }),
-        startupTransfers,
-      ]);
+      const manifest = await this.loadTileManifest();
       this.ensureActive();
-      this.callbacks.onProgress?.(0.85, '正在解码中轴区与碰撞模型…');
-      // 一个移动端 Draco worker 先处理核心，把大型可视网格的解析峰值限制在一个分区内。
-      const zone01Task = this.decodeModel(core, coreBytes);
-      const decodeColliders = async () => {
-        const base = await this.decodeModel(COLLIDER_ASSET, baseBytes);
-        const academy = await this.decodeModel(ACADEMIES_COLLIDER_ASSET, academyCollisionBytes);
-        replaceLegacyAcademies(base, academy);
-        return base;
-      };
-      const [zone01Root, colliderRoot] = this.isMobile
-        ? await zone01Task.then(async (root) => [root, await decodeColliders()] as const)
-        : await Promise.all([zone01Task, decodeColliders()]);
-
-      this.data = data;
-      this.nightAccents?.applyCampusScale(data.horizontal_scale ?? 1);
-      for (const { id } of data.landmarks) {
-        this.projected.push({ id, x: 0, y: 0, distance: 0, visible: false });
-      }
-      this.ensureActive();
-
-      this.callbacks.onProgress?.(0.9, '正在构建物理碰撞体…');
-      physics.addStaticTrimeshes(colliderRoot);
-
-      this.callbacks.onProgress?.(0.93, '正在合并首屏网格…');
-      const merged = await mergeStaticMeshes(zone01Root, {
-        onProgress: (done, total) => {
-          this.callbacks.onProgress?.(
-            0.93 + 0.06 * (done / Math.max(1, total)),
-            '正在合并首屏网格…',
-          );
-        },
-      });
-      this.ensureActive();
-      this.adoptZone(merged.group, 'zone_01_heritage_core');
-
-      this.player = new PlayerController(this.camera, this.renderer.domElement, physics, data, {
-        onModeChange: (mode) => this.callbacks.onModeChange?.(mode),
-        onTourStep: (index, name) => this.callbacks.onTourStep?.(index, name),
-        onFootstep: (sprint) => this.ambientAudio?.playFootstep(sprint),
-      });
-      this.player.setWalkSpeedMultiplier(this.walkSpeedMultiplier);
-      this.applyInitialOrbitView();
-
-      this.callbacks.onProgress?.(1, '核心中轴区已就绪');
-      this.ready = true;
-      this.startLoop();
-      this.callbacks.onReady?.();
-
-      const transfers = await backgroundTransfers;
-      if (transfers && !this.disposed) {
-        void this.loadBackgroundZones(transfers).finally(() => {
-          this.streaming = false;
-          this.needsDraw = true;
-        });
-      }
+      if (manifest && await this.initTiles(manifest)) return;
+      await this.initLegacy();
     } catch (error) {
       if (this.disposed) return;
       this.assetRequests.abort();
@@ -288,6 +234,225 @@ export class WorldEngine {
       this.callbacks.onError?.(message);
       throw error;
     }
+  }
+
+  private async initLegacy(): Promise<void> {
+    const core = ZONE_ASSETS.zone_01_heritage_core;
+    const downloads = new Map<string, { received: number; total: number }>();
+    const track = (url: string): DownloadProgress => (received, total) => {
+      downloads.set(url, { received, total });
+      const entries = [...downloads.values()];
+      const loadedBytes = entries.reduce((sum, entry) => sum + entry.received, 0);
+      const totalBytes = entries.reduce((sum, entry) => sum + entry.total, 0);
+      const progress = totalBytes ? loadedBytes / totalBytes * 0.82 : 0.02;
+      this.callbacks.onProgress?.(Math.min(0.84, Math.max(0.02, progress)),
+        '正在下载中轴区与碰撞模型…', loadedBytes, entries.length === 3 ? totalBytes : 0);
+    };
+
+    // 先并行启动三份首屏模型。首屏下载后，外围模型传输和首屏解码可以重叠。
+    const coreTransfer = this.downloadModel(core, track(core));
+    const baseTransfer = this.downloadModel(COLLIDER_ASSET, track(COLLIDER_ASSET));
+    const academyCollisionTransfer = this.downloadModel(ACADEMIES_COLLIDER_ASSET, track(ACADEMIES_COLLIDER_ASSET));
+    const startupTransfers = Promise.all([coreTransfer, baseTransfer, academyCollisionTransfer]);
+    const backgroundTransfers = startupTransfers.then(() => this.startBackgroundTransfers(), () => null);
+    const [data, physics, [coreBytes, baseBytes, academyCollisionBytes]] = await Promise.all([
+      this.withRetry('读取地标清单', () => this.loadLandmarks()),
+      this.createPhysics(),
+      startupTransfers,
+    ]);
+    this.ensureActive();
+    this.callbacks.onProgress?.(0.85, '正在解码中轴区与碰撞模型…');
+    // 一个移动端 Draco worker 先处理核心，把大型可视网格的解析峰值限制在一个分区内。
+    const zone01Task = this.decodeModel(core, coreBytes);
+    const decodeColliders = () => this.decodeColliders(baseBytes, academyCollisionBytes);
+    const [zone01Root, colliderRoot] = this.isMobile
+      ? await zone01Task.then(async (root) => [root, await decodeColliders()] as const)
+      : await Promise.all([zone01Task, decodeColliders()]);
+
+    this.ensureActive();
+
+    this.callbacks.onProgress?.(0.9, '正在构建物理碰撞体…');
+    physics.addStaticTrimeshes(colliderRoot);
+
+    this.callbacks.onProgress?.(0.93, '正在合并首屏网格…');
+    const merged = await mergeStaticMeshes(zone01Root, {
+      onProgress: (done, total) => {
+        this.callbacks.onProgress?.(
+          0.93 + 0.06 * (done / Math.max(1, total)),
+          '正在合并首屏网格…',
+        );
+      },
+    });
+    this.ensureActive();
+    this.adoptZone(merged.group, 'zone_01_heritage_core');
+
+    this.callbacks.onZoneStatus?.('zone_01_heritage_core', 'ready');
+    this.startCampus(data, physics, '核心中轴区已就绪');
+
+    const transfers = await backgroundTransfers;
+    if (transfers && !this.disposed) {
+      void this.loadBackgroundZones(transfers).finally(() => {
+        this.streaming = false;
+        this.needsDraw = true;
+      });
+    }
+  }
+
+  private async createPhysics(): Promise<PhysicsWorld> {
+    if (this.physics) return this.physics;
+    const world = await this.withRetry('初始化物理引擎', () => PhysicsWorld.create());
+    if (this.assetRequests.signal.aborted) {
+      world.dispose();
+      throw new Error('物理初始化已取消');
+    }
+    this.physics = world;
+    return world;
+  }
+
+  private async decodeColliders(baseBytes: ArrayBuffer, academyBytes: ArrayBuffer): Promise<THREE.Object3D> {
+    const base = await this.decodeModel(COLLIDER_ASSET, baseBytes);
+    const academy = await this.decodeModel(ACADEMIES_COLLIDER_ASSET, academyBytes);
+    replaceLegacyAcademies(base, academy);
+    return base;
+  }
+
+  private startCampus(data: LandmarksData, physics: PhysicsWorld, label: string): void {
+    this.data = data;
+    this.nightAccents?.applyCampusScale(data.horizontal_scale ?? 1);
+    for (const { id } of data.landmarks) {
+      this.projected.push({ id, x: 0, y: 0, distance: 0, visible: false });
+    }
+    this.player = new PlayerController(this.camera, this.renderer.domElement, physics, data, {
+      onModeChange: (mode) => this.callbacks.onModeChange?.(mode),
+      onTourStep: (index, name) => this.callbacks.onTourStep?.(index, name),
+      onFootstep: (sprint) => this.ambientAudio?.playFootstep(sprint),
+    });
+    this.player.setWalkSpeedMultiplier(this.walkSpeedMultiplier);
+    this.applyInitialOrbitView();
+    this.callbacks.onProgress?.(1, label);
+    this.ready = true;
+    this.startLoop();
+    this.callbacks.onReady?.();
+  }
+
+  private async loadTileManifest(): Promise<CampusTileManifest | null> {
+    try {
+      const response = await fetch(TILE_MANIFEST_ASSET, {
+        cache: 'no-cache',
+        signal: this.assetRequests.signal,
+      });
+      if (!response.ok) return null;
+      const manifest = await response.json() as Partial<CampusTileManifest>;
+      if (manifest?.version !== 1 || !manifest.palette?.url || !manifest.macroShell?.url ||
+          (manifest.compression !== undefined && (
+            manifest.compression !== 'gzip' || typeof DecompressionStream !== 'function'
+          )) ||
+          !Array.isArray(manifest.tiles) || !manifest.tiles.length ||
+          manifest.tiles.some((tile) => !tile.id || !tile.url ||
+            !Object.prototype.hasOwnProperty.call(ZONE_ASSETS, tile.zone) ||
+            !Number.isFinite(tile.priority)) ||
+          new Set(manifest.tiles.map((tile) => tile.id)).size !== manifest.tiles.length) return null;
+      return manifest as CampusTileManifest;
+    } catch {
+      this.ensureActive();
+      return null;
+    }
+  }
+
+  private async initTiles(manifest: CampusTileManifest): Promise<boolean> {
+    const macroUrl = resolveAssetUrl(`assets/${manifest.macroShell.url}`);
+    const paletteUrl = resolveAssetUrl(`assets/${manifest.palette.url}`);
+    this.callbacks.onProgress?.(0.05, '正在下载全校全景与碰撞模型…');
+    const visual = Promise.all([
+      this.downloadModel(paletteUrl).then((bytes) => JSON.parse(new TextDecoder().decode(bytes)) as PaletteData),
+      this.downloadModel(macroUrl, (received, total) => {
+        this.callbacks.onProgress?.(0.05 + 0.8 * received / total, '正在下载全校全景…', received, total);
+      }).then((bytes) => this.decodeModel(macroUrl, bytes)),
+    ]).catch((error: unknown) => {
+      this.ensureActive();
+      console.warn('[WorldEngine] 全景加载失败，切换到原始分区模型', error);
+      return null;
+    });
+    const [assets, data, physics, collider, academyCollider] = await Promise.all([
+      visual,
+      this.withRetry('读取地标清单', () => this.loadLandmarks()),
+      this.createPhysics(),
+      this.downloadModel(COLLIDER_ASSET),
+      this.downloadModel(ACADEMIES_COLLIDER_ASSET),
+    ]);
+    this.ensureActive();
+    if (!assets) return false;
+    this.callbacks.onProgress?.(0.9, '正在构建物理碰撞体…');
+    const colliderRoot = await this.decodeColliders(collider, academyCollider);
+    physics.addStaticTrimeshes(colliderRoot);
+    this.disposeMeshes(colliderRoot);
+
+    const [palette, campus] = assets;
+    this.palette = new CampusPaletteMaterial(palette);
+    const zones = new Map(manifest.tiles.map(({ id, zone }) => [id, zone]));
+    this.adoptZone(campus, undefined, { tiled: true, shellZones: zones });
+    this.startCampus(data, physics, '校园全景已就绪');
+    void this.streamTiles(manifest.tiles);
+    return true;
+  }
+
+  private async streamTiles(tiles: CampusTile[]): Promise<void> {
+    const pending = tiles.filter((tile) => !tile.completeInShell).sort((a, b) => a.priority - b.priority);
+    const zones = new Map<ZoneId, { remaining: number; failed: boolean }>();
+    for (const { zone } of pending) {
+      const state = zones.get(zone) ?? { remaining: 0, failed: false };
+      state.remaining += 1;
+      zones.set(zone, state);
+    }
+    for (const zone of Object.keys(ZONE_ASSETS) as ZoneId[]) {
+      this.callbacks.onZoneStatus?.(zone, zones.has(zone) ? 'loading' : 'ready');
+    }
+
+    const work = async () => {
+      while (!this.disposed && pending.length > 0) {
+        const tile = pending.shift()!;
+        const state = zones.get(tile.zone)!;
+        try {
+          const url = resolveAssetUrl(`assets/${tile.url}`);
+          const group = await this.decodeModel(url, await this.downloadModel(url));
+          await new Promise<void>((done) => this.pendingTiles.push({ tile, group, done }));
+        } catch (error) {
+          if (this.disposed) return;
+          state.failed = true;
+          console.warn(`[WorldEngine] 分块 ${tile.id} 加载失败，保留全景网格`, error);
+        }
+        if (this.disposed) return;
+        state.remaining -= 1;
+        if (state.remaining === 0) {
+          this.callbacks.onZoneStatus?.(tile.zone, state.failed ? 'error' : 'ready');
+        }
+      }
+    };
+    await Promise.all(Array.from({ length: this.isMobile ? 2 : 4 }, work));
+    if (this.disposed) return;
+    this.streaming = false;
+    this.fullDetailFrame = ![...zones.values()].some((state) => state.failed);
+    this.requestShadowUpdate(true);
+  }
+
+  private mountTiles(): void {
+    if (this.pendingTiles.length === 0) return;
+    for (const { tile, group, done } of this.pendingTiles.splice(0)) {
+      this.adoptZone(group, tile.zone, { tiled: true });
+      const shell = this.shellTiles.get(tile.id);
+      if (shell) {
+        shell.traverse((object) => {
+          const mesh = object as THREE.Mesh;
+          if (!mesh.isMesh) return;
+          this.pickableMeshes.delete(mesh);
+          mesh.geometry.dispose();
+        });
+        shell.removeFromParent();
+        this.shellTiles.delete(tile.id);
+      }
+      done();
+    }
+    this.tileFramePending = true;
   }
 
   private setupRenderer(): void {
@@ -418,6 +583,7 @@ export class WorldEngine {
     }
     this.gltfLoader = new GLTFLoader();
     this.gltfLoader.setDRACOLoader(this.dracoLoader);
+    this.gltfLoader.setMeshoptDecoder(MeshoptDecoder);
   }
 
   private async withRetry<T>(stage: string, task: () => Promise<T>, retries = 2): Promise<T> {
@@ -495,7 +661,14 @@ export class WorldEngine {
 
   private async decodeModel(url: string, bytes: ArrayBuffer): Promise<THREE.Object3D> {
     this.ensureActive();
-    const gltf = await this.gltfLoader.parseAsync(bytes, new URL('./', url).href);
+    // 如服务器已按 Content-Encoding 解压，响应会直接以 GLB 文件头开头。
+    const header = new Uint8Array(bytes, 0, Math.min(2, bytes.byteLength));
+    const modelBytes = header[0] === 0x1f && header[1] === 0x8b
+      ? await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
+      : bytes;
+    this.ensureActive();
+    const gltf = await this.gltfLoader.parseAsync(modelBytes, new URL('./', url).href);
+    if (this.assetRequests.signal.aborted) this.disposeMeshes(gltf.scene);
     this.ensureActive();
     return gltf.scene;
   }
@@ -550,7 +723,15 @@ export class WorldEngine {
   }
 
   /** 把合并后的分区网格加入场景，并登记自发光材质与阴影更新 */
-  private adoptZone(group: THREE.Group, zone: ZoneId, { castShadow = true }: { castShadow?: boolean } = {}): void {
+  private adoptZone(
+    group: THREE.Object3D,
+    zone: ZoneId | undefined,
+    { castShadow = true, tiled = false, shellZones }: {
+      castShadow?: boolean;
+      tiled?: boolean;
+      shellZones?: Map<string, ZoneId>;
+    } = {},
+  ): void {
     this.scene.add(group);
     group.traverse((object) => {
       if (object.matrixAutoUpdate) object.updateMatrix();
@@ -563,6 +744,10 @@ export class WorldEngine {
       object.matrixWorldAutoUpdate = false;
       const mesh = object as THREE.Mesh;
       if (!mesh.isMesh) return;
+      const tileId = shellZones && mesh.name.startsWith('shell_') ? mesh.name.slice(6) : undefined;
+      const meshZone = tileId ? shellZones?.get(tileId) : zone;
+      if (tileId) this.shellTiles.set(tileId, mesh);
+      if (tiled && this.palette && isPaletteMesh(mesh)) this.palette.bindToMesh(mesh);
       const geometry = mesh.geometry;
       if (!geometry.boundingBox) geometry.computeBoundingBox();
       const box = geometry.boundingBox;
@@ -572,19 +757,22 @@ export class WorldEngine {
         mesh.castShadow = false;
         mesh.receiveShadow = false;
       } else {
-        mesh.castShadow = castShadow;
-        if (zone !== 'zone_03_foliage') {
-          this.pickableMeshes.push(mesh);
-          this.meshZones.set(mesh, zone);
+        mesh.castShadow = castShadow && (meshZone !== 'zone_03_foliage' || !this.isMobile);
+        if (tiled) mesh.receiveShadow = true;
+        if (meshZone !== 'zone_03_foliage') {
+          this.pickableMeshes.add(mesh);
+          if (meshZone) this.meshZones.set(mesh, meshZone);
         }
       }
       let isWaterMesh = false;
-      if (Array.isArray(mesh.material)) {
-        for (const material of mesh.material) {
-          if (this.water.register(material)) isWaterMesh = true;
+      if (!tiled || mesh.name.startsWith('water_')) {
+        if (Array.isArray(mesh.material)) {
+          for (const material of mesh.material) {
+            if (this.water.register(material)) isWaterMesh = true;
+          }
+        } else {
+          isWaterMesh = this.water.register(mesh.material);
         }
-      } else {
-        if (this.water.register(mesh.material)) isWaterMesh = true;
       }
       if (isWaterMesh) {
         // 水面关闭投射与接收阴影，彻底消除夕阳低角度法线贴图产生的斜条纹 Shadow Acne
@@ -595,7 +783,7 @@ export class WorldEngine {
 
     this.registerEmissiveMaterials(group);
     this.applyEmissiveBoost(this.envCurrent.emissiveBoost);
-    this.requestShadowUpdate(true);
+    if (!tiled || !this.ready) this.requestShadowUpdate(true);
   }
 
   // ---------------------------------------------------------------- 画布轻点
@@ -640,7 +828,7 @@ export class WorldEngine {
       1 - ((clientY - rect.top) / rect.height) * 2,
     );
     this.raycaster.setFromCamera(this.pointerNdc, this.camera);
-    const hit = this.raycaster.intersectObjects(this.pickableMeshes, false)[0];
+    const hit = this.raycaster.intersectObjects([...this.pickableMeshes], false)[0];
     if (!hit) return;
 
     const hitMesh = hit.object as THREE.Mesh;
@@ -702,6 +890,7 @@ export class WorldEngine {
   }
 
   private applyEmissiveBoost(boost: number): void {
+    this.palette?.setEmissiveBoost(boost);
     for (const entry of this.emissiveEntries) {
       const { material } = entry;
       if (entry.hadEmissive) {
@@ -818,6 +1007,7 @@ export class WorldEngine {
     if (this.disposed) return;
     this.rafId = requestAnimationFrame(this.loop);
 
+    if (!this.firstFrame) this.mountTiles();
     const now = performance.now();
     const rawDt = Math.max(0, (now - this.lastTime) / 1000);
     this.lastTime = now;
@@ -835,6 +1025,7 @@ export class WorldEngine {
 
     // 下载、解码和合批期间，静止机位复用上一帧。转动或行走时即时重绘。
     const draw = !this.streaming || this.needsDraw || transitioning ||
+      (this.tileFramePending && now - this.lastTileFrame >= TILE_REDRAW_INTERVAL_MS) ||
       this.camera.position.distanceToSquared(this.lastDrawPosition) > 1e-8 ||
       1 - Math.abs(this.camera.quaternion.dot(this.lastDrawRotation)) > 1e-9;
     if (draw) {
@@ -842,6 +1033,8 @@ export class WorldEngine {
       this.lastDrawPosition.copy(this.camera.position);
       this.lastDrawRotation.copy(this.camera.quaternion);
       this.needsDraw = false;
+      this.tileFramePending = false;
+      this.lastTileFrame = now;
       this.fpsFrames += 1;
     }
     this.fpsTime += rawDt;
@@ -882,6 +1075,14 @@ export class WorldEngine {
 
     this.sky.update(this.envCurrent, this.elapsed, this.camera.position, this.pixelRatio);
     this.renderer.render(this.scene, this.camera);
+    if (this.firstFrame) {
+      this.firstFrame = false;
+      performance.mark('campus:first-frame');
+    }
+    if (this.fullDetailFrame) {
+      this.fullDetailFrame = false;
+      performance.mark('campus:full-detail');
+    }
   }
 
   /** 每半秒采样一次。低帧约 2 秒降一级，高帧约 5 秒升一级。 */
@@ -1065,7 +1266,12 @@ export class WorldEngine {
     canvas.removeEventListener('pointerleave', this.cancelTap);
     canvas.removeEventListener('lostpointercapture', this.cancelTap);
     this.tapStart = null;
-    this.pickableMeshes.length = 0;
+    this.pickableMeshes.clear();
+    this.shellTiles.clear();
+    for (const { group, done } of this.pendingTiles.splice(0)) {
+      this.disposeMeshes(group);
+      done();
+    }
 
     this.player?.dispose();
     this.physics?.dispose();
@@ -1082,17 +1288,21 @@ export class WorldEngine {
     this.sun.dispose();
     this.dracoLoader.dispose();
 
-    this.scene.traverse((object) => {
+    this.disposeMeshes(this.scene);
+    this.palette?.dispose();
+    this.renderer.dispose();
+    canvas.remove();
+  }
+
+  private disposeMeshes(root: THREE.Object3D): void {
+    root.traverse((object) => {
       const mesh = object as THREE.Mesh;
       if (!mesh.isMesh) return;
       mesh.geometry?.dispose();
       const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
       for (const material of materials) {
-        material?.dispose();
+        if (material !== this.palette?.material) material?.dispose();
       }
     });
-
-    this.renderer.dispose();
-    canvas.remove();
   }
 }

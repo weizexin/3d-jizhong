@@ -36,7 +36,6 @@ export default function App() {
         if (data) {
           useAppStore.getState().setLandmarks(data.landmarks, data.world_bounds);
         }
-        useAppStore.getState().setZoneStatus('zone_01_heritage_core', 'ready');
         useAppStore.getState().setReady();
       },
       onError: (message) => {
