@@ -45,7 +45,7 @@ python3 scripts/compact-campus-glb.py public/assets /path/to/compact-assets
 
 - [校准校园比例](scripts/calibrate-campus-survey.py)、[校界裁切](scripts/clip-campus-boundary.py)与[重铺校道](scripts/revise-campus-roads.py)同步处理可视模型和碰撞。平面比例以第 31 版校园定位图、早期定向图和后续校友标注核对。
 - [西南坡地](scripts/grade-southwest-campus.py)结合已知场坪、校道与高程格网恢复坡地和接道。第三饭堂与高三理科楼的模型地坪高差约 30.2 米。
-- [庆龄广场](scripts/relocate-qingling-square.py)、[双池与附房](scripts/complete-swimming-complex.py)、[庆龄堂正面](scripts/refine-qingling-gym-facade.py)和[升旗台配套用房](scripts/add-flag-court-service-building.py)分别处理本版重点片区。
+- [庆龄广场](scripts/relocate-qingling-square.py)、[双池与附房](scripts/complete-swimming-complex.py)、[庆龄堂正面](scripts/refine-qingling-gym-facade.py)和[升旗台配套用房](scripts/add-flag-court-service-building.py)分别处理本版重点片区。 [泳池围栏与入口](scripts/enclose-swimming-complex.py)围合大小泳池，文科楼侧可穿过北端附房进入池区。
 - [学堂资产导出](scripts/export-v50-academies.py)、[牌坊连廊](scripts/connect-heritage-gate.py)和[地标更新](scripts/update-photo-landmarks.py)记录既有片区的生成入口。高二学堂以三跑楼梯连接一至三层。逸仙湖畔图书馆、书香园、香山书房、旧艺术馆和天象馆亦结合实拍校正。
 
 - [高二学堂立面修缮](scripts/patch-grade-two-finish.py)从现有可视 GLB 更新红砖、青瓦、檐廊板底、走廊地砖和窗框。随后运行[教室装修脚本](scripts/finish-academy-classrooms.py)，根据 v50 工程中的门窗与楼板定位高一 26 间、高二 24 间教室，输出可视 GLB、家具与窗户碰撞、地标及逐间定位记录。[树枝净空脚本](scripts/clear-academy-foliage.py)用这份定位记录裁去穿入教室的枝叶。

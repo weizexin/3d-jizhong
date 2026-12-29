@@ -6146,21 +6146,21 @@
         -136.25544
       ],
       "camera_pos": [
-        -255.96894,
-        24.0,
-        -100.1686
+        -242,
+        45,
+        -211
       ],
       "camera_target": [
-        -293.44926,
-        0.36,
-        -136.25544
+        -289,
+        1.2,
+        -149
       ],
       "walk_pos": [
-        -278.29518,
-        0.361,
-        -108.18395
+        -296.5,
+        0.067,
+        -190.375
       ],
-      "description": "第31版校园定位图的主泳池和相邻小泳池，共用池岸宽58.3米，与庆龄堂正面等宽。主池北端和西侧均有单层附房，南侧缓坡连接校内步道。",
+      "description": "主泳池和小泳池共用围栏。沿文科楼方向的校道到北端单层附房，穿过前后门便可走上池岸。",
       "survey": {
         "id": 57,
         "map_version": 31,
@@ -6175,7 +6175,22 @@
         ],
         "offset_m": 0.0,
         "site_width_m": 58.283
-      }
+      },
+      "blender_walk_pos": [
+        -296.5,
+        190.375,
+        0.067
+      ],
+      "blender_camera_pos": [
+        -242,
+        211,
+        45
+      ],
+      "blender_camera_target": [
+        -289,
+        149,
+        1.2
+      ]
     },
     {
       "id": "flag_court_service_building",
@@ -6696,16 +6711,16 @@
     },
     "zone_02_campus_modern.glb": {
       "path": "web_app/public/assets/zones/zone_02_campus_modern.glb",
-      "bytes": 4270904,
-      "size_mb": 4.073,
-      "size_mb_decimal": 4.271,
-      "faces": 535702,
-      "objects": 196,
+      "bytes": 4341184,
+      "size_mb": 4.14,
+      "size_mb_decimal": 4.341,
+      "faces": 628734,
+      "objects": 201,
       "materials_count": 185,
       "draco_enabled": true,
       "max_bytes_limit": 25000000,
       "max_faces_limit": null,
-      "sha256": "5fae8b8c0274c09aeca229587afa3971ef553e77a03cdaf2905140997ac77094"
+      "sha256": "0fc5d045ac21d8c89456b3a1b828356f566a38a5d538bb147bd5e4ab561d6a81"
     },
     "zone_03_foliage.glb": {
       "path": "web_app/public/assets/zones/zone_03_foliage.glb",
@@ -6722,16 +6737,16 @@
     },
     "campus_collider.glb": {
       "path": "web_app/public/assets/colliders/campus_collider.glb",
-      "bytes": 499516,
+      "bytes": 498636,
       "size_mb": 0.476,
-      "size_mb_decimal": 0.5,
-      "faces": 145394,
-      "objects": 88,
+      "size_mb_decimal": 0.499,
+      "faces": 151570,
+      "objects": 100,
       "materials_count": 0,
       "draco_enabled": true,
       "max_bytes_limit": 8000000,
       "max_faces_limit": 180000,
-      "sha256": "97bc2d2717244c1509f60e89c9790f3efe9961faf682a214f0d95dc0c47287a5"
+      "sha256": "6f663969a680b55f1df0c3b483fed302833682726e0ce15684b000ab71b4673f"
     }
   },
   "foliage_reduction": {
@@ -7111,7 +7126,37 @@
           -277.2325,
           -132.234
         ]
-      ]
+      ],
+      "entrance": {
+        "north_door_xz": [
+          -296.5,
+          -187.3749
+        ],
+        "south_door_xz": [
+          -296.5,
+          -173.1923
+        ],
+        "clear_width_m": 2.65,
+        "walk_route_xz": [
+          [
+            -296.5,
+            -205.0
+          ],
+          [
+            -296.5,
+            -187.3749
+          ],
+          [
+            -296.5,
+            -173.1923
+          ],
+          [
+            -296.5,
+            -163.8
+          ]
+        ],
+        "fence_height_m": 1.9
+      }
     },
     "southwest_hillside": {
       "boundary_area_m2": 90439.222,
