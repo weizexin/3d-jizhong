@@ -52,6 +52,7 @@ python3 scripts/compact-campus-glb.py public/assets /path/to/compact-assets
 - [学堂和湖岸实拍修缮](scripts/refine-academy-waterfront.py)更新学堂窗套、浅棕木匾与金字，补齐状元桥花箱及图书馆的临湖楼梯。[高二向书香园调位](scripts/align-grade-two-toward-garden.py)同步移动楼体、护栏碰撞和地标，将接道连接到原桥头。
 - [庆龄广场与旗台](scripts/refit-qingling-plaza-and-stairs.py)按现场红框铺设广场。在初中教学楼旁做 11.2 米进深的两段石阶，沿旧科学馆屋檐留出通道。[初中教学楼、旧科学馆和 L 形教学楼](scripts/align-middle-school-buildings.py)依据第 31 版确认图分栋建模。[校友楼和慕贞堂](scripts/align-v31-alumni-and-muzhen.py)分别落在图上对应的两个轮廓内。
 - [旧科学馆旁篮球场](scripts/align-old-science-courts.py)按最新红框将三片主场和两片小场集中在同一块校道围合地块。慕贞堂正门与牌坊同向，门前步道接原校道。
+- [男生三区 A 座](scripts/rebuild-boys-three-a-courtyard.py)按确认图在第三饭堂旁做约 39 米见方的六层回字宿舍，首层穿廊接原广场。[云顶路球场坡缘](scripts/bed-yunding-courts-into-hillside.py)将三块场坪嵌入半山坡面，补上挡土、临空护栏与楼梯通行碰撞。
 
 更新模型时，应同步核对地标、碰撞模型和小地图。具体脚本参数记录在各脚本入口中。坐标定位以确认图为准，楼层构件、局部高程和台阶尺寸结合现有资料估算。
 
