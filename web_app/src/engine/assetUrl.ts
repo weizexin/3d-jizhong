@@ -11,7 +11,7 @@ export function resolveAppBaseUrl(): string {
 }
 
 const appBase = resolveAppBaseUrl();
-export const CAMPUS_ASSET_REVISION = 'campus-memoir-boat-library-bank';
+export const CAMPUS_ASSET_REVISION = 'campus-memoir-boat-qingling-bank';
 
 export function resolveAssetUrl(path: string): string {
   return new URL(path, appBase).href;

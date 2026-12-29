@@ -37,17 +37,16 @@ NEW_NODES = (
     '回忆录 · 书香园拱桥球灯',
 )
 
-# 纪中号木船: moored against the east bank of 逸仙湖 beside the library
-# (「逸仙湖东岸图书馆旁」).  This point is clear of the library block projection
-# (≥3.65 m) with the full hull still inside the lake surface polygon and ~0.27 m
-# from the bank.  Local frame: +z bow, +x shore side, y up.  Yaw keeps the
-# shore-side flank parallel to the bank.
-BOAT_CENTER = (-197.775, -155.958)
-BOAT_YAW_DEG = 7.95
+# 纪中号木船: moored inside the narrow bay of 逸仙湖 on the 庆龄广场 side, as
+# marked by 用户红圈.png.  Water surface elevation 0.2; the full hull stays inside
+# the lake polygon ~0.27 m from the bank.  Local frame: +z bow, +x shore side,
+# y up; yaw keeps the shore-side flank parallel to the bank.
+BOAT_CENTER = (-214.0, -103.4)
+BOAT_YAW_DEG = 16.0
 BOAT_HALF_LEN = 6.30
-BOAT_CAMERA = (-219.0, 11.0, -154.2)
-BOAT_CAMERA_TARGET = (-197.775, 2.0, -155.958)
-BOAT_WALK = (-192.229, 0.25, -155.183)
+BOAT_CAMERA = (-201.5, 10.0, -83.5)
+BOAT_CAMERA_TARGET = (-214.0, 2.0, -103.4)
+BOAT_WALK = (-215.7, 0.08, -88.5)
 # (local z, half beam, gunwale top y, keel y) - stern -6.3 .. bow +6.3
 BOAT_PROFILE = (
     (-6.30, 0.50, 2.70, 1.30),
@@ -557,9 +556,10 @@ def lamp_parts():
 def build_objects():
     return (
         ('回忆录 · 逸仙湖纪中号木船',
+         '用户红圈.png 标注「小船实际位置」：庆龄广场侧逸仙湖窄湾；'
          '用户实拍-逸仙湖木船.jpg 露天灰褐风化木船（高翘船首与船尾、水平板条、开敞甲板、栏柱、固定支座）；'
          'image235.jpeg 手绘导览图标注「纪中船」辅助定位；条目 435「逸仙湖，纪中船」；'
-         '落点：逸仙湖东岸图书馆旁',
+         '落点：庆龄广场侧逸仙湖窄湾（水面标高 0.2，距岸约 0.27 米）',
          boat_parts()),
         ('回忆录 · 浣霞亭异木棉 1', 'image233.jpeg 浣霞亭后两棵粉花异木棉；条目 435「浣霞亭旁的两棵异木棉」', kapok_parts(-256.0, -186.0, 0)),
         ('回忆录 · 浣霞亭异木棉 2', 'image233.jpeg 浣霞亭后两棵粉花异木棉；条目 435「浣霞亭旁的两棵异木棉」', kapok_parts(-258.0, -176.0, 1)),
@@ -643,11 +643,11 @@ NEW_LANDMARKS = (
     landmark('jizhong_boat', '纪中号木船',
              (BOAT_CENTER[0], 0.2, BOAT_CENTER[1]), BOAT_CAMERA, BOAT_CAMERA_TARGET,
              BOAT_WALK,
-             '逸仙湖东岸图书馆旁贴岸固定的木船。用户实拍显示其为露天灰褐色风化木船：船首与船尾上翘，'
-             '水平板条船壳、开敞甲板、舷边栏柱，船底由固定支座托住；手绘导览图标注'
+             '用户红圈标注的庆龄广场侧逸仙湖窄湾内贴岸固定的木船。用户实拍显示其为露天灰褐色风化木船：'
+             '船首与船尾上翘，水平板条船壳、开敞甲板、舷边栏柱，船底由固定支座托住；手绘导览图标注'
              '「纪中船」，条目 435 将「逸仙湖，纪中船」并列为校园风景。',
              'assets/zones/academies_v50.glb',
-             match='用户实拍-逸仙湖木船.jpg，辅以《中山纪念中学回忆录》手绘导览图与条目 435 定位'),
+             match='用户红圈.png（庆龄广场侧逸仙湖窄湾），辅以用户实拍-逸仙湖木船.jpg、《中山纪念中学回忆录》手绘导览图与条目 435 定位'),
     landmark('huanxia_kapok', '浣霞亭旁两棵异木棉',
              (-257.0, 0.6, -181.0), (-240.0, 7.0, -165.0), (-257.0, 4.5, -181.0),
              (-248.0, 0.4, -170.0),
@@ -770,13 +770,13 @@ def verify(assets: Path):
     if boat.get('name') != '纪中号木船':
         problems.append(f'船地标名称应为「纪中号木船」: {boat.get("name")}')
     if boat.get('position') != [BOAT_CENTER[0], 0.2, BOAT_CENTER[1]]:
-        problems.append(f'船地标落点应为逸仙湖东岸图书馆旁: {boat.get("position")}')
+        problems.append(f'船地标落点应为庆龄广场侧逸仙湖窄湾: {boat.get("position")}')
     if boat.get('camera_pos') != list(BOAT_CAMERA) or boat.get('camera_target') != list(BOAT_CAMERA_TARGET):
-        problems.append('木船地标镜头未同步到逸仙湖东岸图书馆旁')
+        problems.append('木船地标镜头未同步到庆龄广场侧逸仙湖窄湾')
     if boat.get('walk_pos') != list(BOAT_WALK):
-        problems.append('木船地标「走到这里」未落到东岸陆侧步行点')
-    if '逸仙湖东岸图书馆旁' not in boat.get('description', ''):
-        problems.append('木船地标描述缺少「逸仙湖东岸图书馆旁」')
+        problems.append('木船地标「走到这里」未落到庆龄广场侧步行点')
+    if '用户红圈' not in boat.get('description', '') or '庆龄广场侧逸仙湖窄湾' not in boat.get('description', ''):
+        problems.append('木船地标描述未同步到用户红圈（庆龄广场侧逸仙湖窄湾）')
     boat_bounds = bounds.get('回忆录 · 逸仙湖纪中号木船')
     if boat_bounds:
         if not (boat_bounds['min'][0] <= BOAT_CENTER[0] <= boat_bounds['max'][0]
