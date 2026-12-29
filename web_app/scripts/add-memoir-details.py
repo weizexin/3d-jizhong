@@ -37,15 +37,20 @@ NEW_NODES = (
     '回忆录 · 书香园拱桥球灯',
 )
 
-# 纪中号木船: moored inside the narrow bay of 逸仙湖 on the 庆龄广场 side, as
-# marked by 用户红圈.png.  Water surface elevation 0.2; the full hull stays inside
-# the lake polygon ~0.27 m from the bank.  Local frame: +z bow, +x shore side,
-# y up; yaw keeps the shore-side flank parallel to the bank.
-BOAT_CENTER = (-214.0, -103.4)
-BOAT_YAW_DEG = 16.0
+# 纪中号木船: enlarged and moored inside the narrow bay of 逸仙湖 on the
+# 庆龄广场 side, as marked by 用户红圈.png.  Water surface elevation 0.2;
+# scaled 2.40x about the water surface (plus 0.35 m lift) so roughly half the
+# hull rests on the existing bank and half sits in the water, filling the inlet
+# gap visible in the screenshot while leaving the 庆龄广场 paving clear.
+# Local frame: +z bow, +x shore side, y up.
+BOAT_CENTER = (-213.0, -102.0)
+BOAT_YAW_DEG = 48.0
 BOAT_HALF_LEN = 6.30
-BOAT_CAMERA = (-201.5, 10.0, -83.5)
-BOAT_CAMERA_TARGET = (-214.0, 2.0, -103.4)
+BOAT_WATER_Y = 0.2
+BOAT_SCALE = 2.40
+BOAT_LIFT = 0.35
+BOAT_CAMERA = (-190.5, 16.0, -73.5)
+BOAT_CAMERA_TARGET = (-213.0, 4.0, -102.0)
 BOAT_WALK = (-215.7, 0.08, -88.5)
 # (local z, half beam, gunwale top y, keel y) - stern -6.3 .. bow +6.3
 BOAT_PROFILE = (
@@ -368,10 +373,18 @@ def boat_at(z):
 
 
 def boat_point(lx, ly, lz):
-    """Local boat frame (+z bow, +x shore side) to Three.js world x/y/z."""
+    """Local boat frame (+z bow, +x shore side) to Three.js world x/y/z.
+
+    Uniformly enlarge the whole boat (hull, fittings and fixed supports) around
+    the 0.2 m water surface so half the hull rests on the bank and half in the
+    water; the extra lift keeps the lowest hull above the shore grade while the
+    support bottoms stay below ground / water.
+    """
     angle = math.radians(BOAT_YAW_DEG)
     c, s = math.cos(angle), math.sin(angle)
-    return (BOAT_CENTER[0] + lx * c - lz * s, ly, BOAT_CENTER[1] + lx * s + lz * c)
+    sx, sz = lx * BOAT_SCALE, lz * BOAT_SCALE
+    sy = BOAT_WATER_Y + (ly - BOAT_WATER_Y) * BOAT_SCALE + BOAT_LIFT
+    return (BOAT_CENTER[0] + sx * c - sz * s, sy, BOAT_CENTER[1] + sx * s + sz * c)
 
 
 def boat_beam(parts, x, z0, z1, y0, y1, width, height, material):
@@ -557,9 +570,10 @@ def build_objects():
     return (
         ('回忆录 · 逸仙湖纪中号木船',
          '用户红圈.png 标注「小船实际位置」：庆龄广场侧逸仙湖窄湾；'
+         '按 2.40 倍整体放大，一半上岸、一半在水，填满截图湖面缺口并在图上清楚可见；'
          '用户实拍-逸仙湖木船.jpg 露天灰褐风化木船（高翘船首与船尾、水平板条、开敞甲板、栏柱、固定支座）；'
          'image235.jpeg 手绘导览图标注「纪中船」辅助定位；条目 435「逸仙湖，纪中船」；'
-         '落点：庆龄广场侧逸仙湖窄湾（水面标高 0.2，距岸约 0.27 米）',
+         '落点：庆龄广场侧逸仙湖窄湾（水面标高 0.2，船中心 (-213.0, -102.0)，yaw 48.0°，一半上岸一半在水）',
          boat_parts()),
         ('回忆录 · 浣霞亭异木棉 1', 'image233.jpeg 浣霞亭后两棵粉花异木棉；条目 435「浣霞亭旁的两棵异木棉」', kapok_parts(-256.0, -186.0, 0)),
         ('回忆录 · 浣霞亭异木棉 2', 'image233.jpeg 浣霞亭后两棵粉花异木棉；条目 435「浣霞亭旁的两棵异木棉」', kapok_parts(-258.0, -176.0, 1)),
@@ -643,7 +657,8 @@ NEW_LANDMARKS = (
     landmark('jizhong_boat', '纪中号木船',
              (BOAT_CENTER[0], 0.2, BOAT_CENTER[1]), BOAT_CAMERA, BOAT_CAMERA_TARGET,
              BOAT_WALK,
-             '用户红圈标注的庆龄广场侧逸仙湖窄湾内贴岸固定的木船。用户实拍显示其为露天灰褐色风化木船：'
+             '用户红圈标注的庆龄广场侧逸仙湖窄湾内贴岸固定的木船，按 2.40 倍整体放大后一半上岸、一半在水，'
+             '填满截图中湖面缺口并在图上清楚可见。用户实拍显示其为露天灰褐色风化木船：'
              '船首与船尾上翘，水平板条船壳、开敞甲板、舷边栏柱，船底由固定支座托住；手绘导览图标注'
              '「纪中船」，条目 435 将「逸仙湖，纪中船」并列为校园风景。',
              'assets/zones/academies_v50.glb',
@@ -769,14 +784,16 @@ def verify(assets: Path):
     boat = by_id.get('jizhong_boat', {})
     if boat.get('name') != '纪中号木船':
         problems.append(f'船地标名称应为「纪中号木船」: {boat.get("name")}')
-    if boat.get('position') != [BOAT_CENTER[0], 0.2, BOAT_CENTER[1]]:
+    if boat.get('position') != [BOAT_CENTER[0], BOAT_WATER_Y, BOAT_CENTER[1]]:
         problems.append(f'船地标落点应为庆龄广场侧逸仙湖窄湾: {boat.get("position")}')
     if boat.get('camera_pos') != list(BOAT_CAMERA) or boat.get('camera_target') != list(BOAT_CAMERA_TARGET):
-        problems.append('木船地标镜头未同步到庆龄广场侧逸仙湖窄湾')
+        problems.append('木船地标镜头未同步到放大后的湖湾船位')
     if boat.get('walk_pos') != list(BOAT_WALK):
         problems.append('木船地标「走到这里」未落到庆龄广场侧步行点')
-    if '用户红圈' not in boat.get('description', '') or '庆龄广场侧逸仙湖窄湾' not in boat.get('description', ''):
-        problems.append('木船地标描述未同步到用户红圈（庆龄广场侧逸仙湖窄湾）')
+    description = boat.get('description', '')
+    for phrase in ('用户红圈', '庆龄广场侧逸仙湖窄湾', '一半上岸', '一半在水', '2.40'):
+        if phrase not in description:
+            problems.append(f'木船地标描述缺少「{phrase}」')
     boat_bounds = bounds.get('回忆录 · 逸仙湖纪中号木船')
     if boat_bounds:
         if not (boat_bounds['min'][0] <= BOAT_CENTER[0] <= boat_bounds['max'][0]
