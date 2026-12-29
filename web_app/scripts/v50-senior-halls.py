@@ -25,6 +25,7 @@ PALETTE = {
     'tile': ('青绿瓦陇', '#43715a', .56),
     'arts_brick': ('文科楼红砖栏板与通高柱', '#ac5950', .83),
     'arts_mosaic': ('文科楼廊内暗红小方砖', '#865f60', .86),
+    'arts_roof': ('文科楼灰色平屋面', '#92918a', .91),
     'arts_concrete': ('文科楼浅灰混凝土层带', '#c2c4bd', .84),
     'arts_aluminum': ('文科楼银色扶手', '#b3b9b7', .35),
     'arts_frame': ('文科楼灰白金属窗框', '#bfc2bd', .49),
@@ -333,14 +334,14 @@ def arts_hall(geometry, mesh, collision, parts):
 
     def block(x,y,w,d,dx=0,dy=0):
         collision.prism(frame.rect(x+dx/2,y+dy/2,w-abs(dx),d-abs(dy)),grade-.40,top,'brick')
-        mesh.polygon(frame.rect(x,y,w,d),top+.855,'roof')
+        mesh.polygon(frame.rect(x,y,w,d),top+.855,'arts_roof')
 
     block(0,-depth+wing/2,2*width,wing,dy=-ARTS_CORRIDOR)
     for side in (-1,1):
         block(side*(width-wing/2),0,wing,2*(depth-wing),dx=side*ARTS_CORRIDOR)
     for lo,hi in ((-width,-1.60),(1.60,stair_x0),(stair_x1,width)):
         block((lo+hi)/2,depth-wing/2,hi-lo,wing,dy=ARTS_CORRIDOR)
-    mesh.polygon(frame.rect((stair_x0+stair_x1)/2,depth-wing/2,stair_x1-stair_x0,wing),top+.855,'roof')
+    mesh.polygon(frame.rect((stair_x0+stair_x1)/2,depth-wing/2,stair_x1-stair_x0,wing),top+.855,'arts_roof')
     stair_extent = frame.rect((stair_x0+stair_x1)/2,(stair_end+depth)/2,
                               stair_x1-stair_x0,depth-stair_end)
     for part in (mesh,collision):

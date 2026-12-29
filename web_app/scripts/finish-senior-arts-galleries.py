@@ -40,7 +40,7 @@ def export_overlay(source, destination, scene, temp, *, collision):
         material_records = document['materials']
         for primitive in document['meshes'][rebuilt['mesh']]['primitives']:
             name = material_records[primitive['material']]['name']
-            primitive['material'] = existing[name]
+            primitive['material'] = existing.get(name, primitive['material'])
     document, binary = codec.compact(document, binary)
     destination.parent.mkdir(exist_ok=True)
     destination.write_bytes(codec.write_glb(document, binary))

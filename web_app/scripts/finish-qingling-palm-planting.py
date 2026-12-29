@@ -99,7 +99,7 @@ def low_room(scene, garden, furniture, palette):
     collection=bpy.data.collections.new('天文台小教室')
     scene.collection.children.link(collection)
     obj=fittings.emit('旧科学馆 · 天文台小教室课桌椅与讲台',
-                      Matrix.Translation(Vector((x,y,z+.026))), collection)
+                      Matrix.Translation(Vector((x,y-7.43/2,z+.026))), collection)
     obj['source_object']=obj.name
 
 
