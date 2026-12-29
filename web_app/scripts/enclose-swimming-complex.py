@@ -43,12 +43,19 @@ def xyz(p, z):
     return Vector((p.x, p.y, z))
 
 
-def apron(garden, north, south):
+def apron(garden, north, south, full_width=False):
     mesh = garden.Mesh()
     # The south connection shares the annex floor elevation with the existing
     # poolside ramp. The north entrance extends to the outside campus path.
     garden.beam(mesh, xyz(north, FLOOR), (DOOR_X, ROAD_Y, -.026), 3.20, .18, BASE)
-    garden.beam(mesh, xyz(south, FLOOR), (DOOR_X, south.y - .65, FLOOR + .018), 3.35, .16, BASE)
+    if full_width:
+        transition = south.y-.34
+        garden.beam(mesh, (DOOR_X, south.y+1.35, FLOOR),
+                    (DOOR_X, transition, .365), 3.35, .16, BASE)
+        garden.beam(mesh, (DOOR_X, transition, .365),
+                    (DOOR_X, south.y-3.1, .365), 3.35, .16, BASE)
+    else:
+        garden.beam(mesh, xyz(south, FLOOR), (DOOR_X, south.y - .65, FLOOR + .018), 3.35, .16, BASE)
     return mesh
 
 
@@ -116,7 +123,7 @@ def fence(garden, deck, annex, physical):
     return mesh
 
 
-def publish(source, output, temporary, deck, annex, physical, data):
+def publish(source, output, temporary, deck, annex, physical, data, full_width=False):
     pool = import_module("complete-swimming-complex")
     helpers = import_module("rotate-heritage-halls")
     layout = import_module("relocate-qingling-square")
@@ -127,7 +134,10 @@ def publish(source, output, temporary, deck, annex, physical, data):
 
     graph, binary = helpers.read_glb(source.read_bytes())
     active = layout.nodes_in_scene(graph)
-    obsolete = {i for i in active if layout.source(graph, i) in (pool.NORTH_NAME, FENCE, APPROACH)}
+    old = {pool.NORTH_NAME, FENCE, APPROACH}
+    if full_width:
+        old.add(pool.LINK)
+    obsolete = {i for i in active if layout.source(graph, i) in old}
     if pool.NORTH_NAME not in {layout.source(graph, i) for i in obsolete}:
         raise ValueError(f"The north annex node is absent in {source}")
     layout.deactivate(graph, obsolete)
@@ -149,7 +159,7 @@ def publish(source, output, temporary, deck, annex, physical, data):
     for name, mesh in (
         (pool.NORTH_NAME, rebuild_annex(garden, annex, physical)),
         (FENCE, fence(garden, deck, annex, physical)),
-        (APPROACH, apron(garden, north, south)),
+        (APPROACH, apron(garden, north, south, full_width)),
     ):
         obj = mesh.object(scene, name, palette)
         obj["source_object"] = name
@@ -175,11 +185,22 @@ def main():
     parser = ArgumentParser(description=__doc__)
     parser.add_argument("assets", type=Path)
     parser.add_argument("output", type=Path)
+    parser.add_argument("--full-width-annex", action="store_true")
     args = parser.parse_args(sys.argv[sys.argv.index("--") + 1:])
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     pool = import_module("complete-swimming-complex")
     data = json.loads((args.assets / "landmarks.json").read_text())
     deck, annex = read_rings(data, pool.NORTH_NAME)
+    if args.full_width_annex:
+        ne, nw = deck[2], deck[3]
+        wing_axis = (ne-nw).normalized()
+        outward = Vector((-wing_axis.y, wing_axis.x))
+        west, east = nw+outward*.48, ne+outward*.48
+        annex = [west+outward*12.1, east+outward*12.1, east, west]
+        existing = data["local_revision"]["swimming_complex"]["single_storey_wings"]
+        wing = next(item for item in existing if item["name"] == pool.NORTH_NAME)
+        wing["ring_xz"] = [[round(p.x,4),round(-p.y,4)] for p in (*annex,annex[0])]
+        existing[:] = [wing]
     north = at_x(annex[0], annex[1], DOOR_X)
     south = at_x(annex[3], annex[2], DOOR_X)
     point = next(record for record in data["landmarks"] if record["id"] == "main_swimming_pool")
@@ -195,13 +216,14 @@ def main():
         "south_door_xz": [DOOR_X, round(-south.y, 4)],
         "clear_width_m": DOOR_WIDTH,
         "walk_route_xz": [[DOOR_X, -ROAD_Y], [DOOR_X, round(-north.y, 4)],
-                          [DOOR_X, round(-south.y, 4)], [DOOR_X, -163.8]],
+                          [DOOR_X, round(-south.y, 4)], [DOOR_X, round(-south.y+3.1,4) if args.full_width_annex else -163.8]],
         "fence_height_m": 1.90,
+        "north_annex_full_width": args.full_width_annex,
     }
     args.output.mkdir(parents=True, exist_ok=False)
     with TemporaryDirectory(dir=args.output) as temporary:
         for relative, physical in ((pool.MODERN, False), (pool.COLLIDER, True)):
-            publish(args.assets / relative, args.output / relative, Path(temporary), deck, annex, physical, data)
+            publish(args.assets / relative, args.output / relative, Path(temporary), deck, annex, physical, data, args.full_width_annex)
     (args.output / "landmarks.json").write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n")
 
 

@@ -198,6 +198,15 @@ def shell(mesh, blockers, room, index):
         box(mesh, room, (0, y, ceiling-.075), (room.width, .26, .17), 'ceiling')
 
     for sign, start, end, bottom, top, x in room.windows:
+        if any(door_sign == sign and end > door_start-.10 and start < door_end+.10
+               for door_sign, door_start, door_end, *_ in room.doors):
+            continue
+        material = 'warm_frame' if room.grade == 1 else 'window_frame'
+        frame_x = sign * min(abs(x), half+.055)
+        for y in (start+.035, start+(end-start)/3, start+2*(end-start)/3, end-.035):
+            box(mesh, room, (frame_x, y, (bottom+top)/2), (.058, .048, top-bottom), material)
+        for z in (bottom+.025, bottom+.72*(top-bottom), top-.025):
+            box(mesh, room, (frame_x, (start+end)/2, z), (.058, end-start, .049), material)
         if room.grade == 2:
             # The façade carries the mullions. The source collider skips glass.
             box(blockers, room, (x, (start + end) / 2, (bottom + top) / 2),
@@ -246,7 +255,8 @@ def build_assets(rooms, exporter, geometry, furniture, scale):
     finishes = {'plaster': ('暖白墙面', 'dbd6c9'), 'ceiling': ('白色顶板与梁', 'e5e0d6'),
                 'grout': ('地砖灰缝', '929088'), 'tile': ('米灰地砖', 'b9b3a5'),
                 'tile_light': ('米灰地砖浅色', 'c1bcb0'), 'tile_warm': ('米灰地砖暖色', 'b8ac9a'),
-                'skirting': ('灰色踢脚砖', '8e8b85'), 'wood': ('深色门框', '543427')}
+                'skirting': ('灰色踢脚砖', '8e8b85'), 'wood': ('深色门框', '543427'),
+                'warm_frame': ('浅棕窗框', '9d806b'), 'window_frame': ('深灰窗框', '4a5552')}
     # Approximate bounced fixture light in the web renderer's indoor shadows.
     fill = {'ceiling': .17, 'plaster': .10, 'tile': .045, 'tile_light': .045, 'tile_warm': .045}
     material = {key: solid_material(*value, geometry, fill.get(key, 0)) for key,value in finishes.items()}
@@ -315,17 +325,33 @@ def allow_daylight(document):
             primitive['material'] = lighter[index]
 
 
-def graft(original, supplement, helpers, *, collision):
+def graft(original, supplement, helpers, *, collision, previous_grade_two_shift=None, update_daylight=True):
     # The additions use solid materials and share the surveyed academy's parent transform.
     base, binary = helpers.read_glb(original)
     addon, payload = helpers.read_glb(supplement)
     if len(base['buffers']) != 1 or len(addon['buffers']) != 1 or 'images' in addon:
         raise ValueError('Expected a single-buffer supplement with solid materials')
+    if previous_grade_two_shift is not None:
+        layout = importlib.import_module('relocate-qingling-square')
+        labels = {'高一学堂', '高二学堂'}
+        suffixes = {'教室墙面地砖与门框', '教室家具和窗碰撞', '教室家具与灯具'}
+        obsolete = {i for i in layout.nodes_in_scene(base)
+                    if len(parts := layout.source(base,i).split(' · ')) == 2
+                    and parts[0] in labels and parts[1] in suffixes}
+        expected = 2 if collision else 4
+        if len(obsolete) != expected:
+            raise ValueError(f'Expected {expected} replaceable classroom meshes, found {len(obsolete)}')
+        layout.deactivate(base, obsolete)
+        for node in addon['nodes']:
+            name = node.get('extras', {}).get('source_object', node.get('name',''))
+            if name.startswith('高二学堂 · 教室'):
+                dx,dz = previous_grade_two_shift
+                node['translation'] = [dx,0,dz]
     parent = next(node for node in base['nodes'] if node['name'] == ACADEMY_ROOT)
     existing = {node['name'] for node in base['nodes']}
     if existing.intersection(node['name'] for node in addon['nodes']):
         raise ValueError('Classroom geometry is already present')
-    if not collision:
+    if not collision and previous_grade_two_shift is None and update_daylight:
         allow_daylight(base)
     keys = ('bufferViews', 'accessors', 'materials', 'meshes', 'nodes')
     offsets = {key: len(base.get(key, [])) for key in keys}
@@ -395,6 +421,7 @@ def main():
     parser.add_argument('output', type=Path)
     parser.add_argument('survey', type=Path)
     parser.add_argument('--layout-only', action='store_true')
+    parser.add_argument('--replace-existing', nargs=2, type=float, metavar=('WORLD_X','WORLD_Z'))
     args = parser.parse_args(sys.argv[sys.argv.index('--')+1:])
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     exporter = importlib.import_module('export-v50-academies')
@@ -405,6 +432,7 @@ def main():
     scale = next(node['scale'][0] for node in doc['nodes'] if node['name'] == ACADEMY_ROOT)
     survey = json.loads(args.survey.read_text(encoding='utf-8'))
     rooms = read_rooms(survey, exporter, entrance)
+    shift = tuple(value / scale for value in args.replace_existing) if args.replace_existing else None
     args.output.mkdir(parents=True, exist_ok=True)
     if args.layout_only:
         report = [visits(room,scale,[]) for room in rooms]
@@ -419,8 +447,28 @@ def main():
                 output = args.output / path
                 output.parent.mkdir(parents=True, exist_ok=True)
                 with output.open('xb') as stream:
-                    stream.write(graft(original, addon.read_bytes(), helpers, collision=collision))
-        update_landmarks(args.source, args.output, report)
+                    stream.write(graft(original, addon.read_bytes(), helpers, collision=collision,
+                                       previous_grade_two_shift=shift))
+                if shift is not None:
+                    codec = importlib.import_module('compact-campus-glb')
+                    document, payload = codec.read_glb(output)
+                    document, payload = codec.compact(document, payload)
+                    output.write_bytes(codec.write_glb(document, payload))
+        if args.replace_existing:
+            old = (args.source / LANDMARKS).read_bytes()
+            (args.output / LANDMARKS).write_bytes(old)
+            dx,dz = args.replace_existing
+            for view in report:
+                if view['grade'] == 2:
+                    for key in ('board_origin','walk_pos','camera_pos','camera_target'):
+                        x,y,z = view[key]
+                        view[key] = [round(x+dx,5),y,round(z+dz,5)]
+                    for door in view['doors']:
+                        for key in ('corridor','threshold','room'):
+                            x,y,z = door[key]
+                            door[key] = [round(x+dx,5),y,round(z+dz,5)]
+        else:
+            update_landmarks(args.source, args.output, report)
     (args.output / 'classroom-layout.json').write_text(
         json.dumps(report, ensure_ascii=False, indent=2) + '\n', encoding='utf-8',
     )

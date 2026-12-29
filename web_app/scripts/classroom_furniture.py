@@ -6,7 +6,7 @@ coordinates and cutouts are in metres, before campus placement.
 """
 
 from collections import namedtuple
-from math import ceil, cos, floor, pi, sin
+from math import ceil, cos, pi, sin
 from random import Random
 
 import bpy
@@ -190,47 +190,25 @@ def platform_and_lectern(mesh, width, depth):
 
 
 def desk_positions(width, depth, entries):
-    desk_width, desk_depth = 0.54, 0.43
-    center_gap, side_gap = 1.12, 0.78
-    within_group_gap, pair_gap = 0.045, 0.49
-    max_group_width = (width - center_gap) / 2 - side_gap
-    group_layout = []
-    group_used = 0.0
-    for index in range(4):
-        gap = pair_gap if index == 2 else within_group_gap
-        offset = 0 if index == 0 else group_used + gap
-        if offset + desk_width > max_group_width:
-            break
-        group_layout.append(center_gap / 2 + offset + desk_width / 2)
-        group_used = offset + desk_width
-    # Clear a transverse path between each corridor door and the middle aisle.
-    # Include the front of a desk and the back of its chair in the row bounds.
-    start = min(2.21, depth * 0.38)
-    end = depth - 1.33
+    """Place exactly seven rows of four double desks.
+
+    Width and depth are pre-scale modelling metres (survey Three metres / 1.078).
+    Door entries open onto continuous side aisles, so no row is skipped.
+    """
+    desk_width, desk_depth = 1.20, 0.43
+    pair_gap, center_gap = 0.18, 0.90
     chair_rear = 0.43 + 0.175
-    half_aisle = 0.60
-    usable_ranges = []
-    for entry in sorted(set(entries)):
-        clear_before = entry - half_aisle - chair_rear
-        clear_after = entry + half_aisle + desk_depth / 2
-        if clear_before >= start:
-            usable_ranges.append((start, min(clear_before, end)))
-        start = max(start, clear_after)
-        if start > end:
-            break
-    if end >= start:
-        usable_ranges.append((start, end))
-    row_counts = [floor((end - start) / 0.98) + 1 for start, end in usable_ranges]
-    while sum(row_counts) > 7:
-        largest = max(range(len(row_counts)), key=row_counts.__getitem__)
-        row_counts[largest] -= 1
-    rows = []
-    for (start, end), count in zip(usable_ranges, row_counts):
-        pitch = min(1.18, (end - start) / (count - 1)) if count > 1 else 0.0
-        midpoint = (start + end) / 2
-        rows.extend(midpoint + (index - (count - 1) / 2) * pitch for index in range(count))
-    return [(side * x, y, desk_width, desk_depth)
-            for y in rows for side in (-1, 1) for x in group_layout]
+    platform_depth = min(1.35, depth * 0.21)
+    front = platform_depth + 0.15 + desk_depth / 2
+    rear = depth - 0.82 - chair_rear
+    # The smallest academy room still gives a full seven-row pitch of about 1 m.
+    pitch = min(1.18, (rear - front) / 6)
+    first = (front + rear) / 2 - 3 * pitch
+    rows = [first + index * pitch for index in range(7)]
+    inner = center_gap / 2 + desk_width / 2
+    outer = inner + desk_width + pair_gap
+    offsets = (-outer, -inner, inner, outer)
+    return [(x, y, desk_width, desk_depth) for y in rows for x in offsets]
 
 
 def desk_and_chair(mesh, x, y, width, depth, variant):
@@ -238,6 +216,7 @@ def desk_and_chair(mesh, x, y, width, depth, variant):
     edge = 'aqua' if variant == 'modern' else 'wood_dark'
     frame = 'tube' if variant == 'modern' else 'dark_tube'
     chair_top = 'aqua' if variant == 'modern' else 'wood_dark'
+    # One continuous double desktop.
     mesh.box((x, y, 0.742), (width, depth, 0.040), edge)
     mesh.box((x, y, 0.764), (width - 0.020, depth - 0.020, 0.008), top)
     mesh.box((x, y, 0.604), (width - 0.075, depth - 0.070, 0.025), 'dark_tube')
@@ -249,13 +228,15 @@ def desk_and_chair(mesh, x, y, width, depth, variant):
         mesh.box((leg_x, y, 0.235), (0.029, depth - 0.086, 0.025), frame)
     chair_y = y + 0.43
     chair_width, chair_depth = 0.36, 0.35
-    mesh.box((x, chair_y, 0.436), (chair_width, chair_depth, 0.037), chair_top)
-    mesh.box((x, chair_y + 0.144, 0.742), (chair_width, 0.035, 0.161), chair_top)
     for side in (-1, 1):
-        leg_x = x + side * 0.142
-        mesh.box((leg_x, chair_y - 0.13, 0.216), (0.026, 0.026, 0.432), frame)
-        mesh.box((leg_x, chair_y + 0.144, 0.381), (0.026, 0.026, 0.762), frame)
-        mesh.box((leg_x, chair_y, 0.19), (0.026, 0.30, 0.024), frame)
+        chair_x = x + side * width * 0.25
+        mesh.box((chair_x, chair_y, 0.436), (chair_width, chair_depth, 0.037), chair_top)
+        mesh.box((chair_x, chair_y + 0.144, 0.742), (chair_width, 0.035, 0.161), chair_top)
+        for leg_side in (-1, 1):
+            leg_x = chair_x + leg_side * 0.142
+            mesh.box((leg_x, chair_y - 0.13, 0.216), (0.026, 0.026, 0.432), frame)
+            mesh.box((leg_x, chair_y + 0.144, 0.381), (0.026, 0.026, 0.762), frame)
+            mesh.box((leg_x, chair_y, 0.19), (0.026, 0.30, 0.024), frame)
 
 
 def books(mesh, rng, x, y, variant):
@@ -370,9 +351,10 @@ def build_classroom(width, depth, height, *, curtain_windows=(), seed=0,
     for x, y, desk_width, desk_depth in desk_positions(width, depth, entry_centers):
         desk_and_chair(mesh, x, y, desk_width, desk_depth, variant)
         if details:
-            books(mesh, rng, x, y, variant)
+            for seat_x in (x - desk_width * 0.25, x + desk_width * 0.25):
+                books(mesh, rng, seat_x, y, variant)
         first, last = y - desk_depth / 2, y + 0.43 + 0.175
-        blockers.append((x, (first + last) / 2, 0.391, desk_width, last - first, 0.782))
+        blockers.append((x, (first + last) / 2, 0.415, desk_width, last - first, 0.83))
     fixtures(mesh, width, depth, height)
     curtains(mesh, width, depth, height, curtain_windows)
     if ac_side:
