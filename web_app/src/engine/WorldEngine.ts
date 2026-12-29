@@ -55,10 +55,14 @@ const ACADEMIES_ASSET = resolveAssetUrl(`assets/zones/academies_v50.glb?rev=${CA
 const ACADEMIES_COLLIDER_ASSET = resolveAssetUrl(`assets/colliders/academies_v50_collider.glb?rev=${CAMPUS_ASSET_REVISION}`);
 const LANDMARKS_ASSET = resolveAssetUrl(`assets/landmarks.json?rev=${CAMPUS_ASSET_REVISION}`);
 const DRACO_PATH = resolveAssetUrl('draco/');
-const DOWNLOAD_SIZE_ESTIMATES: Record<string, number> = {
-  [ZONE_ASSETS.zone_01_heritage_core]: 18_024_944,
-  [COLLIDER_ASSET]: 592_164,
-};
+const BACKGROUND_ZONES = ['zone_02_campus_modern', 'zone_03_foliage'] as const;
+type BackgroundZone = typeof BACKGROUND_ZONES[number];
+type ZoneTransfer = Promise<PromiseSettledResult<ArrayBuffer>[]>;
+type DownloadProgress = (received: number, total: number) => void;
+const LAKE_SURFACES = [
+  [/逸仙湖水面/, 'yixian_lake'],
+  [/心境湖水面/, 'xinjing_lake'],
+] as const;
 const LABEL_HEIGHT = 7;
 const LABEL_MOVE_THRESHOLD_SQUARED = 0.03 ** 2;
 const LABEL_ROTATION_THRESHOLD = Math.cos(THREE.MathUtils.degToRad(0.05) / 2);
@@ -114,6 +118,7 @@ export class WorldEngine {
 
   private gltfLoader!: GLTFLoader;
   private dracoLoader!: DRACOLoader;
+  private readonly assetRequests = new AbortController();
 
   private physics: PhysicsWorld | null = null;
   private player: PlayerController | null = null;
@@ -146,6 +151,10 @@ export class WorldEngine {
   private elapsed = 0;
   private disposed = false;
   private ready = false;
+  private streaming = true;
+  private needsDraw = true;
+  private readonly lastDrawPosition = new THREE.Vector3(Infinity, Infinity, Infinity);
+  private readonly lastDrawRotation = new THREE.Quaternion();
 
   private fpsFrames = 0;
   private fpsTime = 0;
@@ -186,88 +195,62 @@ export class WorldEngine {
 
       this.callbacks.onProgress?.(0.02, '正在读取校园地标清单…');
 
-      const progress = { landmarks: 0, zone01: 0, collider: 0 };
-      let coreDownload: { loadedBytes: number; totalBytes: number } | null = null;
-      const report = (label: string, loadedBytes?: number, totalBytes?: number) => {
-        const value = 0.03 * progress.landmarks + 0.79 * progress.zone01 + 0.18 * progress.collider;
-        const fraction = Math.max(0.02, value);
-        if (coreDownload) {
-          this.callbacks.onProgress?.(
-            fraction, '正在加载首屏核心中轴区', coreDownload.loadedBytes, coreDownload.totalBytes,
-          );
-        } else {
-          this.callbacks.onProgress?.(fraction, label, loadedBytes, totalBytes);
-        }
-      };
-      const reportCollider = (fraction: number, loadedBytes: number, totalBytes: number) => {
-        progress.collider = fraction * 0.9;
-        report('正在加载物理碰撞包', loadedBytes, totalBytes);
-      };
-      const reportCore = (fraction: number, loadedBytes: number, totalBytes: number) => {
-        progress.zone01 = fraction * 0.85;
-        coreDownload = { loadedBytes, totalBytes };
-        report('正在加载首屏核心中轴区');
+      const core = ZONE_ASSETS.zone_01_heritage_core;
+      const downloads = new Map<string, { received: number; total: number }>();
+      const track = (url: string): DownloadProgress => (received, total) => {
+        downloads.set(url, { received, total });
+        const entries = [...downloads.values()];
+        const loadedBytes = entries.reduce((sum, entry) => sum + entry.received, 0);
+        const totalBytes = entries.reduce((sum, entry) => sum + entry.total, 0);
+        const progress = totalBytes ? loadedBytes / totalBytes * 0.82 : 0.02;
+        this.callbacks.onProgress?.(Math.min(0.84, Math.max(0.02, progress)),
+          '正在下载中轴区与碰撞模型…', loadedBytes, entries.length === 3 ? totalBytes : 0);
       };
 
-      let data: LandmarksData;
-      let colliderRoot: THREE.Object3D;
-      let zone01Root: THREE.Object3D;
-      let physics: PhysicsWorld;
-
-      if (this.isMobile) {
-        // 移动端分步加载，降低 5G/Safari 并发连接与 WASM 内存峰值
-        const [d, p] = await Promise.all([
-          this.withRetry('读取地标清单', () => this.loadLandmarks()),
-          this.withRetry('初始化物理引擎', () => PhysicsWorld.create()),
-        ]);
-        data = d;
-        physics = p;
-        progress.landmarks = 1;
-        report('已读取地标清单，正在加载碰撞包…');
-
-        colliderRoot = await this.withRetry('加载物理碰撞包', () =>
-          this.loadCampusColliders(reportCollider),
-        );
-        progress.collider = 1;
-        report('物理碰撞包就绪，正在加载核心中轴区…');
-
-        zone01Root = await this.withRetry('加载首屏核心中轴区', () =>
-          this.loadGltf(ZONE_ASSETS.zone_01_heritage_core, reportCore),
-        );
-      } else {
-        [data, colliderRoot, zone01Root, physics] = await Promise.all([
-          this.withRetry('读取地标清单', () => this.loadLandmarks()).then((result) => {
-            progress.landmarks = 1;
-            report('已读取地标清单');
-            return result;
-          }),
-          this.withRetry('加载物理碰撞包', () =>
-            this.loadCampusColliders(reportCollider),
-          ).then((root) => {
-            progress.collider = 1;
-            report('物理碰撞包就绪');
-            return root;
-          }),
-          this.withRetry('加载首屏核心中轴区', () =>
-            this.loadGltf(ZONE_ASSETS.zone_01_heritage_core, reportCore),
-          ),
-          this.withRetry('初始化物理引擎', () => PhysicsWorld.create()),
-        ]);
-      }
+      // 先并行启动三份首屏模型。首屏下载后，外围模型传输和首屏解码可以重叠。
+      const coreTransfer = this.downloadModel(core, track(core));
+      const baseTransfer = this.downloadModel(COLLIDER_ASSET, track(COLLIDER_ASSET));
+      const academyCollisionTransfer = this.downloadModel(ACADEMIES_COLLIDER_ASSET, track(ACADEMIES_COLLIDER_ASSET));
+      const startupTransfers = Promise.all([coreTransfer, baseTransfer, academyCollisionTransfer]);
+      const backgroundTransfers = startupTransfers.then(() => this.startBackgroundTransfers(), () => null);
+      const [data, physics, [coreBytes, baseBytes, academyCollisionBytes]] = await Promise.all([
+        this.withRetry('读取地标清单', () => this.loadLandmarks()),
+        this.withRetry('初始化物理引擎', () => PhysicsWorld.create()).then((world) => {
+          if (this.assetRequests.signal.aborted) {
+            world.dispose();
+            throw new Error('物理初始化已取消');
+          }
+          this.physics = world;
+          return world;
+        }),
+        startupTransfers,
+      ]);
+      this.ensureActive();
+      this.callbacks.onProgress?.(0.85, '正在解码中轴区与碰撞模型…');
+      // 一个移动端 Draco worker 先处理核心，把大型可视网格的解析峰值限制在一个分区内。
+      const zone01Task = this.decodeModel(core, coreBytes);
+      const decodeColliders = async () => {
+        const base = await this.decodeModel(COLLIDER_ASSET, baseBytes);
+        const academy = await this.decodeModel(ACADEMIES_COLLIDER_ASSET, academyCollisionBytes);
+        replaceLegacyAcademies(base, academy);
+        return base;
+      };
+      const [zone01Root, colliderRoot] = this.isMobile
+        ? await zone01Task.then(async (root) => [root, await decodeColliders()] as const)
+        : await Promise.all([zone01Task, decodeColliders()]);
 
       this.data = data;
       this.nightAccents?.applyCampusScale(data.horizontal_scale ?? 1);
       for (const { id } of data.landmarks) {
         this.projected.push({ id, x: 0, y: 0, distance: 0, visible: false });
       }
-      this.physics = physics;
+      this.ensureActive();
 
       this.callbacks.onProgress?.(0.9, '正在构建物理碰撞体…');
       physics.addStaticTrimeshes(colliderRoot);
 
       this.callbacks.onProgress?.(0.93, '正在合并首屏网格…');
       const merged = await mergeStaticMeshes(zone01Root, {
-        yieldEvery: 8,
         onProgress: (done, total) => {
           this.callbacks.onProgress?.(
             0.93 + 0.06 * (done / Math.max(1, total)),
@@ -275,6 +258,7 @@ export class WorldEngine {
           );
         },
       });
+      this.ensureActive();
       this.adoptZone(merged.group, 'zone_01_heritage_core');
 
       this.player = new PlayerController(this.camera, this.renderer.domElement, physics, data, {
@@ -285,20 +269,21 @@ export class WorldEngine {
       this.player.setWalkSpeedMultiplier(this.walkSpeedMultiplier);
       this.applyInitialOrbitView();
 
-      this.callbacks.onProgress?.(0.99, '正在预编译着色器…');
-      try {
-        await this.renderer.compileAsync(this.scene, this.camera);
-      } catch {
-        this.renderer.compile(this.scene, this.camera);
-      }
-
-      this.callbacks.onProgress?.(1, '翠亨校园已就绪');
+      this.callbacks.onProgress?.(1, '核心中轴区已就绪');
       this.ready = true;
       this.startLoop();
       this.callbacks.onReady?.();
 
-      void this.loadBackgroundZones();
+      const transfers = await backgroundTransfers;
+      if (transfers && !this.disposed) {
+        void this.loadBackgroundZones(transfers).finally(() => {
+          this.streaming = false;
+          this.needsDraw = true;
+        });
+      }
     } catch (error) {
+      if (this.disposed) return;
+      this.assetRequests.abort();
       const message = error instanceof Error ? error.message : String(error);
       this.callbacks.onError?.(message);
       throw error;
@@ -438,9 +423,11 @@ export class WorldEngine {
   private async withRetry<T>(stage: string, task: () => Promise<T>, retries = 2): Promise<T> {
     let lastError: unknown;
     for (let attempt = 0; attempt <= retries; attempt++) {
+      this.ensureActive();
       try {
         return await task();
       } catch (error) {
+        this.ensureActive();
         lastError = error;
         if (attempt < retries) {
           await new Promise((r) => window.setTimeout(r, 600 * (attempt + 1)));
@@ -452,65 +439,113 @@ export class WorldEngine {
   }
 
   private async loadLandmarks(): Promise<LandmarksData> {
-    const response = await fetch(LANDMARKS_ASSET);
+    const response = await fetch(LANDMARKS_ASSET, { signal: this.assetRequests.signal });
     if (!response.ok) {
       throw new Error(`landmarks.json 加载失败（HTTP ${response.status}）`);
     }
     return (await response.json()) as LandmarksData;
   }
 
-  private loadGltf(
-    url: string,
-    onProgress?: (fraction: number, loadedBytes: number, totalBytes: number) => void,
-  ): Promise<THREE.Object3D> {
-    return new Promise((resolve, reject) => {
-      const estimatedBytes = DOWNLOAD_SIZE_ESTIMATES[url] ?? 0;
-      let loadedBytes = 0;
-      onProgress?.(0, 0, estimatedBytes);
-      this.gltfLoader.load(
-        url,
-        (gltf) => {
-          const completedBytes = loadedBytes || estimatedBytes;
-          onProgress?.(1, completedBytes, completedBytes);
-          resolve(gltf.scene);
-        },
-        (event) => {
-          if (!onProgress) return;
-          loadedBytes = event.loaded;
-          const totalBytes = Math.max(event.total || estimatedBytes, loadedBytes);
-          const fraction = totalBytes > 0 ? loadedBytes / totalBytes : 0;
-          onProgress(fraction, loadedBytes, totalBytes);
-        },
-        (error) => reject(error instanceof Error ? error : new Error(String(error))),
-      );
+  private ensureActive(): void {
+    if (this.assetRequests.signal.aborted) throw new Error('模型加载已取消');
+  }
+
+  private downloadModel(url: string, onProgress?: DownloadProgress): Promise<ArrayBuffer> {
+    let attempt = 0;
+    return this.withRetry('下载模型', async () => {
+      this.ensureActive();
+      // 模型 URL 带有发布版本。复访直接复用该版本，失败重试时重新读取。
+      const cache = import.meta.env.PROD ? (attempt++ === 0 ? 'force-cache' : 'reload') : 'no-cache';
+      const response = await fetch(url, { cache, signal: this.assetRequests.signal });
+      if (!response.ok) throw new Error(`${new URL(url).pathname} 返回 HTTP ${response.status}`);
+      const total = Number(response.headers.get('Content-Length')) || 0;
+      if (!onProgress || !total || !response.body || response.headers.has('Content-Encoding')) {
+        const bytes = await response.arrayBuffer();
+        onProgress?.(bytes.byteLength, bytes.byteLength);
+        return bytes;
+      }
+
+      const bytes = new Uint8Array(total);
+      const reader = response.body.getReader();
+      let received = 0;
+      let lastUpdate = 0;
+      try {
+        for (;;) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          bytes.set(value, received);
+          received += value.byteLength;
+          const now = performance.now();
+          if (now - lastUpdate >= 65) {
+            onProgress(received, total);
+            lastUpdate = now;
+          }
+        }
+      } catch (error) {
+        await reader.cancel().catch(() => undefined);
+        throw error;
+      } finally {
+        reader.releaseLock();
+      }
+      if (received !== total) throw new Error(`模型下载不完整（${received} / ${total}）`);
+      onProgress(received, total);
+      return bytes.buffer;
     });
   }
 
-  private async loadCampusColliders(onProgress: (fraction: number, loadedBytes: number, totalBytes: number) => void): Promise<THREE.Object3D> {
-    const base = await this.loadGltf(COLLIDER_ASSET, onProgress);
-    replaceLegacyAcademies(base, await this.loadGltf(ACADEMIES_COLLIDER_ASSET));
-    return base;
+  private async decodeModel(url: string, bytes: ArrayBuffer): Promise<THREE.Object3D> {
+    this.ensureActive();
+    const gltf = await this.gltfLoader.parseAsync(bytes, new URL('./', url).href);
+    this.ensureActive();
+    return gltf.scene;
   }
 
-  private async loadBackgroundZones(): Promise<void> {
-    const order: ZoneId[] = ['zone_02_campus_modern', 'zone_03_foliage'];
-    for (const zone of order) {
-      if (this.disposed) return;
-      this.callbacks.onZoneStatus?.(zone, 'loading');
+  private startBackgroundTransfers(): Record<BackgroundZone, ZoneTransfer> {
+    for (const zone of BACKGROUND_ZONES) this.callbacks.onZoneStatus?.(zone, 'loading');
+    return {
+      zone_02_campus_modern: Promise.allSettled([
+        this.downloadModel(ZONE_ASSETS.zone_02_campus_modern),
+        this.downloadModel(ACADEMIES_ASSET),
+      ]),
+      zone_03_foliage: Promise.allSettled([this.downloadModel(ZONE_ASSETS.zone_03_foliage)]),
+    };
+  }
+
+  private async loadBackgroundZones(transfers: Record<BackgroundZone, ZoneTransfer>): Promise<void> {
+    const adopt = async (zone: BackgroundZone) => {
       try {
-        const root = await this.loadGltf(ZONE_ASSETS[zone]);
-        if (zone === 'zone_02_campus_modern') {
-          const academies = await this.withRetry('加载教学楼修订', () => this.loadGltf(ACADEMIES_ASSET));
-          replaceLegacyAcademies(root, academies);
+        const [primary, supplement] = await transfers[zone];
+        if (primary.status === 'rejected') throw primary.reason;
+        const root = await this.decodeModel(ZONE_ASSETS[zone], primary.value);
+        let status: ZoneStatus = 'ready';
+        if (supplement) {
+          try {
+            if (supplement.status === 'rejected') throw supplement.reason;
+            replaceLegacyAcademies(root, await this.decodeModel(ACADEMIES_ASSET, supplement.value));
+          } catch (error) {
+            this.ensureActive();
+            console.warn('[WorldEngine] 教学楼修订包加载失败', error);
+            status = 'error';
+          }
         }
-        const merged = await mergeStaticMeshes(root, { yieldEvery: 24 });
-        if (this.disposed) return;
+        const merged = await mergeStaticMeshes(root);
+        this.ensureActive();
         this.adoptZone(merged.group, zone, { castShadow: zone !== 'zone_03_foliage' || !this.isMobile });
-        this.callbacks.onZoneStatus?.(zone, 'ready');
+        this.callbacks.onZoneStatus?.(zone, status);
       } catch (error) {
+        if (this.disposed) return;
         console.error(`[WorldEngine] 分区 ${zone} 加载失败`, error);
         this.callbacks.onZoneStatus?.(zone, 'error');
       }
+    };
+    // 下载一直并行。移动端每次解码一个外围区，避免两套解码结果同时占用内存。
+    if (this.isMobile) {
+      for (const zone of BACKGROUND_ZONES) {
+        if (this.disposed) return;
+        await adopt(zone);
+      }
+    } else {
+      await Promise.all(BACKGROUND_ZONES.map(adopt));
     }
   }
 
@@ -607,6 +642,16 @@ export class WorldEngine {
     this.raycaster.setFromCamera(this.pointerNdc, this.camera);
     const hit = this.raycaster.intersectObjects(this.pickableMeshes, false)[0];
     if (!hit) return;
+
+    const hitMesh = hit.object as THREE.Mesh;
+    const material = Array.isArray(hitMesh.material)
+      ? hitMesh.material[hit.face?.materialIndex ?? 0]
+      : hitMesh.material;
+    const lake = LAKE_SURFACES.find(([name]) => name.test(material?.name ?? ''));
+    if (lake) {
+      const landmark = this.data.landmarks.find((item) => item.id === lake[1]);
+      if (landmark) return landmark;
+    }
 
     const zone = this.meshZones.get(hit.object);
     let nearest: Landmark | undefined;
@@ -707,6 +752,7 @@ export class WorldEngine {
 
   private requestShadowUpdate(force = false): void {
     this.shadowDirty = true;
+    this.needsDraw = true;
     if (force) this.shadowForce = true;
   }
 
@@ -765,6 +811,7 @@ export class WorldEngine {
     this.renderer.setSize(width, height, false);
     this.labelViewport = this.renderer.domElement.getBoundingClientRect();
     this.labelProjectionDirty = true;
+    this.needsDraw = true;
   };
 
   private readonly loop = (): void => {
@@ -777,6 +824,7 @@ export class WorldEngine {
     const dt = Math.min(rawDt, 0.05);
     this.elapsed += dt;
 
+    const transitioning = this.envT < 1;
     this.updateEnvironment(dt);
 
     if (this.player && this.physics) {
@@ -785,6 +833,30 @@ export class WorldEngine {
       this.player.syncCamera();
     }
 
+    // 下载、解码和合批期间，静止机位复用上一帧。转动或行走时即时重绘。
+    const draw = !this.streaming || this.needsDraw || transitioning ||
+      this.camera.position.distanceToSquared(this.lastDrawPosition) > 1e-8 ||
+      1 - Math.abs(this.camera.quaternion.dot(this.lastDrawRotation)) > 1e-9;
+    if (draw) {
+      this.renderFrame(dt, rawDt);
+      this.lastDrawPosition.copy(this.camera.position);
+      this.lastDrawRotation.copy(this.camera.quaternion);
+      this.needsDraw = false;
+      this.fpsFrames += 1;
+    }
+    this.fpsTime += rawDt;
+    if (this.fpsTime >= 0.5) {
+      const fps = this.fpsFrames / this.fpsTime;
+      if (!this.streaming) {
+        this.callbacks.onFps?.(Math.round(fps));
+        this.adaptQuality(fps);
+      }
+      this.fpsFrames = 0;
+      this.fpsTime = 0;
+    }
+  };
+
+  private renderFrame(dt: number, rawDt: number): void {
     if (this.renderer.shadowMap.enabled && this.shadowDirty) {
       this.shadowCooldown -= rawDt;
       if (this.shadowForce || this.shadowCooldown <= 0) {
@@ -810,17 +882,7 @@ export class WorldEngine {
 
     this.sky.update(this.envCurrent, this.elapsed, this.camera.position, this.pixelRatio);
     this.renderer.render(this.scene, this.camera);
-
-    this.fpsFrames += 1;
-    this.fpsTime += rawDt;
-    if (this.fpsTime >= 0.5) {
-      const fps = this.fpsFrames / this.fpsTime;
-      this.callbacks.onFps?.(Math.round(fps));
-      this.adaptQuality(fps);
-      this.fpsFrames = 0;
-      this.fpsTime = 0;
-    }
-  };
+  }
 
   /** 每半秒采样一次。低帧约 2 秒降一级，高帧约 5 秒升一级。 */
   private adaptQuality(fps: number): void {
@@ -876,9 +938,11 @@ export class WorldEngine {
     this.renderer.setPixelRatio(this.pixelRatio);
     this.configureShadows();
     this.configureEffects();
+    this.needsDraw = true;
   }
 
   setSelectedLandmark(landmark: Landmark | null): void {
+    this.needsDraw = true;
     if (!landmark) {
       this.landmarkBeacon?.hide();
       return;
@@ -987,6 +1051,7 @@ export class WorldEngine {
   dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
+    this.assetRequests.abort();
     this.ready = false;
     cancelAnimationFrame(this.rafId);
     window.removeEventListener('resize', this.handleResize);

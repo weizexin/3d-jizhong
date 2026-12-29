@@ -2052,6 +2052,54 @@
       }
     },
     {
+      "id": "grade_one_classroom",
+      "name": "高一学堂教室",
+      "category": "teaching",
+      "zone": "zone_02_campus_modern",
+      "zone_asset": "assets/zones/academies_v50.glb",
+      "position": [
+        -346.97714,
+        0.73,
+        115.17117
+      ],
+      "description": "北排一层教室。木色课桌上摆着书本，窗侧设深绿布帘，讲台上方是绿板、教学屏与条形灯。",
+      "walk_pos": [
+        -337.98879,
+        0.73,
+        114.85714
+      ],
+      "camera_pos": [
+        -337.98879,
+        2.38,
+        114.85714
+      ],
+      "camera_target": [
+        -346.97714,
+        2.26,
+        115.17117
+      ],
+      "blender_position": [
+        -346.97714,
+        -115.17117,
+        0.73
+      ],
+      "blender_walk_pos": [
+        -337.98879,
+        -114.85714,
+        0.73
+      ],
+      "blender_camera_pos": [
+        -337.98879,
+        -114.85714,
+        2.38
+      ],
+      "blender_camera_target": [
+        -346.97714,
+        -115.17117,
+        2.26
+      ]
+    },
+    {
       "id": "grade_two",
       "name": "新综合教学楼",
       "category": "teaching",
@@ -2098,7 +2146,12 @@
         ],
         "match": "推定",
         "offset_m": 0.0
-      }
+      },
+      "walk_pos": [
+        -375.0,
+        0.24,
+        158.0
+      ]
     },
     {
       "id": "junior_academy",
@@ -2196,6 +2249,54 @@
           ]
         ]
       }
+    },
+    {
+      "id": "grade_two_classroom",
+      "name": "高二学堂教室",
+      "category": "teaching",
+      "zone": "zone_02_campus_modern",
+      "zone_asset": "assets/zones/academies_v50.glb",
+      "position": [
+        -193.35128,
+        0.59,
+        224.27858
+      ],
+      "description": "靠前排一层教室。走廊的红砖柱与灰地砖衔接教室门口，室内布置蓝绿边课桌、绿板、教学屏和吊扇。",
+      "walk_pos": [
+        -208.28448,
+        0.59,
+        223.78911
+      ],
+      "camera_pos": [
+        -208.28448,
+        2.24,
+        223.78911
+      ],
+      "camera_target": [
+        -193.35128,
+        2.12,
+        224.27858
+      ],
+      "blender_position": [
+        -193.35128,
+        -224.27858,
+        0.59
+      ],
+      "blender_walk_pos": [
+        -208.28448,
+        -223.78911,
+        0.59
+      ],
+      "blender_camera_pos": [
+        -208.28448,
+        -223.78911,
+        2.24
+      ],
+      "blender_camera_target": [
+        -193.35128,
+        -224.27858,
+        2.12
+      ]
     },
     {
       "id": "shuxiang_garden",

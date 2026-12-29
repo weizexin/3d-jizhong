@@ -4,6 +4,7 @@ import { useAppStore } from '../store/useAppStore';
 
 const BYTES_PER_MB = 1_000_000;
 const CAMPUS_MAP = resolveAssetUrl(`assets/minimap_bg.png?rev=${CAMPUS_ASSET_REVISION}`);
+const DEFAULT_NORTH_DIRECTION: [number, number] = [0.736178, -0.676789];
 
 export function LoadingScreen() {
   const phase = useAppStore((state) => state.phase);
@@ -12,6 +13,8 @@ export function LoadingScreen() {
   const loadedBytes = useAppStore((state) => state.loadedBytes);
   const totalBytes = useAppStore((state) => state.totalBytes);
   const errorMessage = useAppStore((state) => state.errorMessage);
+  const northDirection = useAppStore((state) => state.worldBounds?.north_direction) ?? DEFAULT_NORTH_DIRECTION;
+  const northAngleDeg = Math.round((Math.atan2(northDirection[0], -northDirection[1]) * 180) / Math.PI);
 
   if (phase === 'ready') return null;
 
@@ -47,7 +50,9 @@ export function LoadingScreen() {
       </div>
       <div className="atlas-loading-map">
         <img src={CAMPUS_MAP} alt="翠亨校本部平面图" decoding="async" fetchPriority="low" />
-        <span className="atlas-loading-north"><ArrowUp size={20} aria-hidden="true" /> 北</span>
+        <span className="atlas-loading-north">
+          <ArrowUp size={20} aria-hidden="true" style={{ transform: `rotate(${northAngleDeg}deg)` }} /> 北
+        </span>
       </div>
     </div>
   );

@@ -668,9 +668,16 @@ canvas {
   text-align: center;
 }
 
-@media (max-height: 430px) {
+@media (max-height: 460px) {
+  .atlas-minimap.is-mobile {
+    bottom: calc(env(safe-area-inset-bottom, 0px) + 74px);
+  }
+
   .atlas-minimap.is-mobile .atlas-minimap-canvas {
     max-width: 102px;
+    max-height: calc(100dvh - 188px);
+    width: auto;
+    height: auto;
   }
 }
 

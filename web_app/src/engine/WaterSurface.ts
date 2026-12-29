@@ -3,7 +3,7 @@ import type { EnvState } from './timeOfDay';
 
 const TEXTURE_SIZE = 256;
 const WATER_NAME = /[水湖波溪池]/;
-const SOLID_NAME = /滴水|新校 · 湖光|湖岸|松石|透水铺装|深蓝线/;
+const SOLID_NAME = /滴水|新校 · 湖光|湖岸|松石|透水铺装|深蓝线|近水|水平|驳岸|清水砼/;
 
 function createRippleMap(): THREE.CanvasTexture | null {
   const canvas = document.createElement('canvas');

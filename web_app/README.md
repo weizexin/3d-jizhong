@@ -24,7 +24,7 @@ Vite 将生产文件写入 `dist/`。构建时会同步 Draco 解码器。将 `d
 
 ## 发布资源
 
-[地标文件](public/assets/landmarks.json)保存 66 个地标、8 个巡游关键帧、入口点和校园边界。浏览器场景采用 Three.js 的右手坐标系，Y 轴向上。
+[地标文件](public/assets/landmarks.json)保存 68 个地标、8 个巡游关键帧、入口点和校园边界。浏览器场景采用 Three.js 的右手坐标系，Y 轴向上。
 
 | 资源 | 用途 |
 | --- | --- |
@@ -33,6 +33,14 @@ Vite 将生产文件写入 `dist/`。构建时会同步 Draco 解码器。将 `d
 | [小地图](public/assets/minimap_bg.png) | 校园俯视底图 |
 | [等高线](public/assets/terrain_contours.json) | 5 米间隔的可选地形图层，源自约 30 米高程格网 |
 
+首屏并行下载核心中轴和两份碰撞模型，外围模型下载与首屏解码重叠。移动端逐区解码外围模型。重新导出或拼接场景后，可运行[发布模型压缩脚本](scripts/compact-campus-glb.py)，移除最终场景引用不到的旧网格和资源。
+
+```bash
+python3 scripts/compact-campus-glb.py public/assets /path/to/compact-assets
+```
+
+脚本输出六份 GLB。把输出目录中的 `zones/` 和 `colliders/` 覆盖到发布资产目录，再递增资源版本标识并重新构建。
+
 ## 模型校核与重建入口
 
 - [校准校园比例](scripts/calibrate-campus-survey.py)、[校界裁切](scripts/clip-campus-boundary.py)与[重铺校道](scripts/revise-campus-roads.py)同步处理可视模型和碰撞。平面比例以第 31 版校园定位图、早期定向图和后续校友标注核对。
@@ -40,12 +48,14 @@ Vite 将生产文件写入 `dist/`。构建时会同步 Draco 解码器。将 `d
 - [庆龄广场](scripts/relocate-qingling-square.py)、[双池与附房](scripts/complete-swimming-complex.py)、[庆龄堂正面](scripts/refine-qingling-gym-facade.py)和[升旗台配套用房](scripts/add-flag-court-service-building.py)分别处理本版重点片区。
 - [学堂资产导出](scripts/export-v50-academies.py)、[牌坊连廊](scripts/connect-heritage-gate.py)和[地标更新](scripts/update-photo-landmarks.py)记录既有片区的生成入口。高二学堂以三跑楼梯连接一至三层。逸仙湖畔图书馆、书香园、香山书房、旧艺术馆和天象馆亦结合实拍校正。
 
+- [高二学堂立面修缮](scripts/patch-grade-two-finish.py)从现有可视 GLB 更新红砖、青瓦、檐廊板底、走廊地砖和窗框。随后运行[教室装修脚本](scripts/finish-academy-classrooms.py)，根据 v50 工程中的门窗与楼板定位高一 26 间、高二 24 间教室，输出可视 GLB、家具与窗户碰撞、地标及逐间定位记录。[树枝净空脚本](scripts/clear-academy-foliage.py)用这份定位记录裁去穿入教室的枝叶。
+
 更新模型时，应同步核对地标、碰撞模型和小地图。具体脚本参数记录在各脚本入口中。坐标定位以确认图为准，楼层构件、局部高程和台阶尺寸结合现有资料估算。
 
 ## 重点片区
 
 - 旧校区中轴的前排两堂与牌坊正面齐线，中排两堂居于台地两侧，后排中轴是逸仙堂。牌坊与前排教学楼由两侧廊道相连。
-- 高一学堂的中庭留空。高二学堂大堂朝状元桥，院侧保留带护栏的连续走廊。高三理科楼和文科楼按轮廓分别建为四层和三层，场坪用缓坡相接。
+- 高一学堂的中庭留空。高二学堂大堂朝状元桥，院侧保留带护栏的连续走廊。搜索「高一学堂教室」或「高二学堂教室」，点「走到这里」可进入一楼教室。教室家具和摆放按实拍估建。高三理科楼和文科楼按轮廓分别建为四层和三层，场坪用缓坡相接。
 - 逸仙湖边的图书馆按一座连续建筑建模，包含弧形主体、横窗和临水楼梯塔。新科学馆位于兰溪湖西北侧陆地，入口坡道接状元桥北端。网球场附近主路保留分段台阶。
 - 书香园保留月洞门、雕像院、廊亭和石拱桥，香山书房装有分格玻璃。天象馆正门朝转盘，旧艺术馆沿街可见弧形砖墙和玻璃门厅。
 

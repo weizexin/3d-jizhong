@@ -1,8 +1,6 @@
 import * as THREE from 'three';
 
 export interface MergeOptions {
-  /** 每合并多少个分块材质批次让出一帧 */
-  yieldEvery?: number;
   onProgress?: (done: number, total: number) => void;
 }
 
@@ -16,14 +14,8 @@ const IDENTITY = new THREE.Matrix4();
 const CHUNK_SIZE = 120;
 const GLOBAL_SIZE = 200;
 
-function nextFrame(): Promise<void> {
-  return new Promise((resolve) => {
-    if (typeof requestAnimationFrame === 'function') {
-      requestAnimationFrame(() => resolve());
-    } else {
-      setTimeout(resolve, 0);
-    }
-  });
+function yieldToBrowser(): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, 0));
 }
 
 function mergeGeometryList(meshes: THREE.Mesh[]): THREE.BufferGeometry {
@@ -107,7 +99,7 @@ export async function mergeStaticMeshes(
   root: THREE.Object3D,
   options: MergeOptions = {},
 ): Promise<MergeResult> {
-  const { yieldEvery = 6, onProgress } = options;
+  const { onProgress } = options;
 
   root.updateWorldMatrix(true, true);
 
@@ -165,15 +157,19 @@ export async function mergeStaticMeshes(
   let done = 0;
   const total = buckets.size + skipped.length;
 
+  let nextYield = performance.now() + 10;
   for (const { chunk, material, meshes } of buckets.values()) {
-    const merged = mergeGeometryList(meshes);
-    triangleCount += merged.index!.count / 3;
-
-    const mesh = new THREE.Mesh(merged, material);
+    const original = meshes.length === 1 && meshes[0].geometry.hasAttribute('normal') ? meshes[0] : null;
+    const geometry = original ? original.geometry : mergeGeometryList(meshes);
+    const mesh = new THREE.Mesh(geometry, material);
+    if (original) {
+      // 单网格批次直接复用 Draco 解码结果，保留其静态世界变换。
+      retainedGeometry.add(geometry);
+      mesh.matrix.copy(original.matrixWorld);
+    }
+    triangleCount += (geometry.index?.count ?? geometry.getAttribute('position').count) / 3;
     mesh.name = `merged · ${material.name || 'material'} · ${chunk}`;
-    mesh.frustumCulled = true;
     mesh.matrixAutoUpdate = false;
-    mesh.updateMatrix();
     mesh.castShadow = true;
     mesh.receiveShadow = true;
     mesh.userData.materialName = material.name;
@@ -194,8 +190,9 @@ export async function mergeStaticMeshes(
 
     done += 1;
     onProgress?.(done, total);
-    if (yieldEvery > 0 && done % yieldEvery === 0) {
-      await nextFrame();
+    if (performance.now() >= nextYield) {
+      await yieldToBrowser();
+      nextYield = performance.now() + 10;
     }
   }
 
