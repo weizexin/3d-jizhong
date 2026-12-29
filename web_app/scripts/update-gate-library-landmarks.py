@@ -91,7 +91,7 @@ def sports(landmarks):
     gym = landmarks['small_ball_gym']
     place(gym,{'position':[-266.42,0,25.03], 'camera_pos':[-220,28,46],
                'camera_target':[-266.42,8,25.03],'walk_pos':[-231.5,1.529,23.2]})
-    gym['description'] = '按第31版总图定位的小体育馆，位于网球场以南、兰溪湖西岸。'
+    gym['description'] = '小球馆位于网球场以南、兰溪湖西岸，入口设有玻璃雨棚。'
     gym['survey'].update({'map_version':31,'footprints':[628947550],'offset_m':.006})
 
     court = landmarks['tennis_court']

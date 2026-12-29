@@ -24,7 +24,7 @@ Vite 将生产文件写入 `dist/`。构建时会同步 Draco 解码器。将 `d
 
 ## 发布资源
 
-[地标文件](public/assets/landmarks.json)保存 68 个地标、8 个巡游关键帧、入口点和校园边界。浏览器场景采用 Three.js 的右手坐标系，Y 轴向上。
+[地标文件](public/assets/landmarks.json)保存 73 个地标、8 个巡游关键帧、入口点和校园边界。浏览器场景采用 Three.js 的右手坐标系，Y 轴向上。
 
 | 资源 | 用途 |
 | --- | --- |
@@ -49,6 +49,9 @@ python3 scripts/compact-campus-glb.py public/assets /path/to/compact-assets
 - [学堂资产导出](scripts/export-v50-academies.py)、[牌坊连廊](scripts/connect-heritage-gate.py)和[地标更新](scripts/update-photo-landmarks.py)记录既有片区的生成入口。高二学堂以三跑楼梯连接一至三层。逸仙湖畔图书馆、书香园、香山书房、旧艺术馆和天象馆亦结合实拍校正。
 
 - [高二学堂立面修缮](scripts/patch-grade-two-finish.py)从现有可视 GLB 更新红砖、青瓦、檐廊板底、走廊地砖和窗框。随后运行[教室装修脚本](scripts/finish-academy-classrooms.py)，根据 v50 工程中的门窗与楼板定位高一 26 间、高二 24 间教室，输出可视 GLB、家具与窗户碰撞、地标及逐间定位记录。[树枝净空脚本](scripts/clear-academy-foliage.py)用这份定位记录裁去穿入教室的枝叶。
+- [学堂和湖岸实拍修缮](scripts/refine-academy-waterfront.py)更新学堂窗套、浅棕木匾与金字，补齐状元桥花箱及图书馆的临湖楼梯。[高二向书香园调位](scripts/align-grade-two-toward-garden.py)同步移动楼体、护栏碰撞和地标，将接道连接到原桥头。
+- [庆龄广场与旗台](scripts/refit-qingling-plaza-and-stairs.py)按现场红框铺设广场。在初中教学楼旁做 11.2 米进深的两段石阶，沿旧科学馆屋檐留出通道。[初中教学楼、旧科学馆和 L 形教学楼](scripts/align-middle-school-buildings.py)依据第 31 版确认图分栋建模。[校友楼和慕贞堂](scripts/align-v31-alumni-and-muzhen.py)分别落在图上对应的两个轮廓内。
+- [旧科学馆旁篮球场](scripts/align-old-science-courts.py)按最新红框将三片主场和两片小场集中在同一块校道围合地块。慕贞堂正门与牌坊同向，门前步道接原校道。
 
 更新模型时，应同步核对地标、碰撞模型和小地图。具体脚本参数记录在各脚本入口中。坐标定位以确认图为准，楼层构件、局部高程和台阶尺寸结合现有资料估算。
 
