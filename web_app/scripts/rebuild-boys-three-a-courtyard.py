@@ -41,9 +41,9 @@ class Plan:
         ring=[scale*(projection@Vector((*p,0))).xy for p in raw[:-1]]
         self.outline=ring
         self.center=sum(ring,Vector((0,0)))/4
-        # Adopt the long east wall axis of the existing footprint.
-        self.north=(ring[1]-ring[2]).normalized()
-        self.east=Vector((self.north.y,-self.north.x))
+        # The third canteen's exported long facade runs along the campus X axis.
+        self.east=Vector((1,0))
+        self.north=Vector((0,1))
 
     def xy(self,u,v):
         return self.center+u*self.east+v*self.north
@@ -150,7 +150,7 @@ def build(scene,garden,dorms,plan,scale,collision):
     obj.data.transform(Matrix.Diagonal((1/scale,1/scale,1,1)))
     obj['source_collection']=dorms.COLLECTION
     obj['survey_footprint']=REFERENCE
-    obj['layout_source']='第31版确认图原址和朝向，按现场补充改为正方形回字楼'
+    obj['layout_source']='第31版确认图原址，方形回字楼与第三饭堂长边平行'
     if collision:
         obj['collider_kind']='real_structure'
 
@@ -166,7 +166,7 @@ def update_metadata(data,plan):
     place('camera_pos',plan.xy(29,-37),GROUND+35)
     place('camera_target',plan.center,GROUND+7.8)
     record['description']='最靠近第三饭堂的男生宿舍三区A座。红砖楼围合成正方形，南侧首层穿廊经上层广场连接饭堂，中间是露天内院。'
-    record['survey']['match']='确认图原址和朝向；参考现场补充的方形回字布局'
+    record['survey']['match']='确认图原址；方形回字楼与第三饭堂长边平行'
     record['survey']['modeled_outer_dimensions_m']=[SIDE,SIDE]
     record['survey']['modeled_court_dimensions_m']=[round(SIDE-2*WING,2)]*2
     record['survey']['estimated_floors']=FLOORS
@@ -176,6 +176,7 @@ def update_metadata(data,plan):
         'outer_blender_xy':[[round(v,4) for v in p] for p in plan.rect((-SIDE/2,-SIDE/2),(SIDE/2,SIDE/2))],
         'outer_side_m':SIDE,'open_courtyard_side_m':round(SIDE-2*WING,2),
         'entrance_clear_width_m':PASSAGE,'ground_m':GROUND,
+        'orientation_reference':'third_canteen',
     }
 
 

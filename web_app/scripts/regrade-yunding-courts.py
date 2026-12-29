@@ -65,16 +65,16 @@ def mark(obj,label):
     return obj
 
 
-def read_ground(root):
+def read_ground(root, *, exclude=()):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     layers=[]
-    limit=box(-466,237,-388,294)
+    limit=box(-493,205,-368,325)
     for relative in (Path("colliders/campus_collider.glb"),PHYS):
         before=set(bpy.data.objects)
         bpy.ops.import_scene.gltf(filepath=str(root/relative))
         bpy.context.view_layer.update()
         for obj in set(bpy.data.objects)-before:
-            if obj.type!="MESH":
+            if obj.type!="MESH" or obj.get("source_object",obj.name).startswith(exclude):
                 continue
             world=[obj.matrix_world@Vector(c) for c in obj.bound_box]
             coords=[p.xy for p in world]
@@ -154,17 +154,17 @@ def vec(point, y):
     return Vector((point[0],point[1],y))
 
 
-def floor_mesh(geometry,northwest,source,sites,walks,mask,ground,collider):
+def floor_mesh(geometry,northwest,sites,walks,mask,ground,collider,*, levels=SITES, mark_courts=True):
     mesh=geometry.Mesh()
     pad_set={key:polygon.buffer(.20,join_style="mitre") for key,polygon in sites.items()}
     for key,ring in sites.items():
-        top=SITES[key]
+        top=levels[key]
         pad=pad_set[key]
         poly=list(pad.exterior.coords)[:-1]
         if not pad.exterior.is_ccw:
             poly.reverse()
         mesh.polygon([Vector(p) for p in poly],top,"court_outer")
-        if not collider:
+        if not collider and mark_courts:
             coords=[Vector(p) for p in list(ring.exterior.coords)[:-1]]
             frame,length,width=northwest.sports_frame(geometry,SimpleNamespace(points=coords,center=Vector(ring.centroid.coords[0])))
             if key==630760507:
@@ -213,7 +213,7 @@ def floor_mesh(geometry,northwest,source,sites,walks,mask,ground,collider):
         pos=Point(point)
         for key,region in pad_set.items():
             if region.distance(pos)<.015:
-                return SITES[key]
+                return levels[key]
         shortest=min(walks,key=lambda walk:walk.area.distance(pos))
         return shortest.level(shortest.line.project(pos))
 
@@ -271,7 +271,7 @@ def apply_overlay(path,out,temporary,settings,collider):
         replacements.append(replacement)
         clip.drop_node(document,accessible[obj.name])
         print("EARTHWORK",name,len(obj.data.polygons),len(mesh.polygons),flush=True)
-    land= floor_mesh(settings.geometry,settings.northwest,settings.meta,settings.sites,
+    land= floor_mesh(settings.geometry,settings.northwest,settings.sites,
                      settings.walks,settings.mask,settings.ground,collider)
     palette=None if collider else {key:bpy.data.materials[name] for key,name in PALETTE.items()}
     extras=mark(land.object(scene,LABEL+("碰撞" if collider else ""),palette),LABEL+("碰撞" if collider else ""))

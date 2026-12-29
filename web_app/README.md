@@ -44,7 +44,7 @@ python3 scripts/compact-campus-glb.py public/assets /path/to/compact-assets
 ## 模型校核与重建入口
 
 - [校准校园比例](scripts/calibrate-campus-survey.py)、[校界裁切](scripts/clip-campus-boundary.py)与[重铺校道](scripts/revise-campus-roads.py)同步处理可视模型和碰撞。平面比例以第 31 版校园定位图、早期定向图和后续校友标注核对。
-- [西南坡地](scripts/grade-southwest-campus.py)和[云顶路球场台地](scripts/regrade-yunding-courts.py)结合已知场坪、校道与高程格网恢复坡地和接道。第三饭堂与高三理科楼的模型地坪高差约 30.2 米。
+- [西南坡地](scripts/grade-southwest-campus.py)结合已知场坪、校道与高程格网恢复坡地和接道。第三饭堂与高三理科楼的模型地坪高差约 30.2 米。
 - [庆龄广场](scripts/relocate-qingling-square.py)、[双池与附房](scripts/complete-swimming-complex.py)、[庆龄堂正面](scripts/refine-qingling-gym-facade.py)和[升旗台配套用房](scripts/add-flag-court-service-building.py)分别处理本版重点片区。
 - [学堂资产导出](scripts/export-v50-academies.py)、[牌坊连廊](scripts/connect-heritage-gate.py)和[地标更新](scripts/update-photo-landmarks.py)记录既有片区的生成入口。高二学堂以三跑楼梯连接一至三层。逸仙湖畔图书馆、书香园、香山书房、旧艺术馆和天象馆亦结合实拍校正。
 
@@ -52,7 +52,7 @@ python3 scripts/compact-campus-glb.py public/assets /path/to/compact-assets
 - [学堂和湖岸实拍修缮](scripts/refine-academy-waterfront.py)更新学堂窗套、浅棕木匾与金字，补齐状元桥花箱及图书馆的临湖楼梯。[高二向书香园调位](scripts/align-grade-two-toward-garden.py)同步移动楼体、护栏碰撞和地标，将接道连接到原桥头。
 - [庆龄广场与旗台](scripts/refit-qingling-plaza-and-stairs.py)按现场红框铺设广场。在初中教学楼旁做 11.2 米进深的两段石阶，沿旧科学馆屋檐留出通道。[初中教学楼、旧科学馆和 L 形教学楼](scripts/align-middle-school-buildings.py)依据第 31 版确认图分栋建模。[校友楼和慕贞堂](scripts/align-v31-alumni-and-muzhen.py)分别落在图上对应的两个轮廓内。
 - [旧科学馆旁篮球场](scripts/align-old-science-courts.py)按最新红框将三片主场和两片小场集中在同一块校道围合地块。慕贞堂正门与牌坊同向，门前步道接原校道。
-- [男生三区 A 座](scripts/rebuild-boys-three-a-courtyard.py)按确认图在第三饭堂旁做约 39 米见方的六层回字宿舍，首层穿廊接原广场。[云顶路球场坡缘](scripts/bed-yunding-courts-into-hillside.py)将三块场坪嵌入半山坡面，补上挡土、临空护栏与楼梯通行碰撞。
+- [男生三区 A 座](scripts/rebuild-boys-three-a-courtyard.py)保留约 39 米见方的六层回字结构，长边与第三饭堂平行，首层穿廊接原广场。[云顶路六场矩阵](scripts/raise-yunding-courts.py)按校友反馈将六场排成三列两排，公共场坪比饭堂门前低约 5 米，共用铺装与缓坡入口，外侧设挡墙和护栏。
 
 更新模型时，应同步核对地标、碰撞模型和小地图。具体脚本参数记录在各脚本入口中。坐标定位以确认图为准，楼层构件、局部高程和台阶尺寸结合现有资料估算。
 
