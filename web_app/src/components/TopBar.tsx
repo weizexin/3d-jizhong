@@ -25,13 +25,10 @@ function ViewSettings({ onClose }: { onClose: () => void }) {
   const setQuality = useAppStore((state) => state.setQualityPreset);
   const walkSpeedMultiplier = useAppStore((state) => state.walkSpeedMultiplier);
   const setWalkSpeedMultiplier = useAppStore((state) => state.setWalkSpeedMultiplier);
-  const showLabels = useAppStore((state) => state.showLabels);
-  const toggleLabels = useAppStore((state) => state.toggleLabels);
   const audioEnabled = useAppStore((state) => state.audioEnabled);
   const toggleAudio = useAppStore((state) => state.toggleAudio);
   const fps = useAppStore((state) => state.fps);
   const zoneStatus = useAppStore((state) => state.zoneStatus);
-  const LabelIcon = showLabels ? Eye : EyeOff;
   const AudioIcon = audioEnabled ? Volume2 : VolumeX;
   const firstControlRef = useRef<HTMLButtonElement>(null);
 
@@ -91,9 +88,6 @@ function ViewSettings({ onClose }: { onClose: () => void }) {
       </div>
 
       <div className="atlas-settings-toggles">
-        <button type="button" className="atlas-button" onClick={toggleLabels} aria-pressed={showLabels}>
-          <LabelIcon size={16} aria-hidden="true" /> 地标标签
-        </button>
         <button type="button" className="atlas-button" onClick={toggleAudio} aria-pressed={audioEnabled}>
           <AudioIcon size={16} aria-hidden="true" /> 环境音
         </button>
@@ -126,9 +120,12 @@ export function TopBar() {
   const setLandmarkPanel = useAppStore((state) => state.setLandmarkPanel);
   const showMap = useAppStore((state) => state.showMap);
   const toggleMap = useAppStore((state) => state.toggleMap);
+  const showLabels = useAppStore((state) => state.showLabels);
+  const toggleLabels = useAppStore((state) => state.toggleLabels);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const settingsButtonRef = useRef<HTMLButtonElement>(null);
   const landmarksOpen = landmarkPanel === 'landmarks';
+  const LabelIcon = showLabels ? Eye : EyeOff;
 
   const closeSettings = () => {
     setSettingsOpen(false);
@@ -159,6 +156,10 @@ export function TopBar() {
           </button>
           <button type="button" className="atlas-button" aria-label="小地图" aria-pressed={showMap} onClick={toggleMap}>
             <Map size={17} aria-hidden="true" /> <span>小地图</span>
+          </button>
+          <button type="button" className="atlas-button" aria-label="地标标签" aria-pressed={showLabels}
+            title={showLabels ? '隐藏地标标签' : '显示地标标签'} onClick={toggleLabels}>
+            <LabelIcon size={17} aria-hidden="true" /> <span>标签</span>
           </button>
           <button ref={settingsButtonRef} type="button" className="atlas-button" aria-label="场景设置" aria-expanded={settingsOpen} aria-controls={settingsOpen ? 'atlas-view-settings' : undefined} onClick={() => {
             if (settingsOpen) {
