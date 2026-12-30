@@ -775,7 +775,7 @@ canvas {
   place-items: center;
   overflow: hidden;
   border-left: 1px solid var(--atlas-line);
-  background: #c8d2cb;
+  background: #dcdcd6;
 }
 
 .atlas-loading-map img {
@@ -784,21 +784,6 @@ canvas {
   max-height: 94vh;
   padding: clamp(12px, 4vh, 35px);
   object-fit: contain;
-}
-
-.atlas-loading-north {
-  position: absolute;
-  top: max(var(--atlas-edge), env(safe-area-inset-top, 0px));
-  right: var(--atlas-right);
-  display: grid;
-  justify-items: center;
-  gap: 2px;
-  padding: 7px 10px;
-  border: 1px solid var(--atlas-line);
-  border-radius: 8px;
-  background: var(--atlas-paper);
-  font-size: 12px;
-  font-weight: 700;
 }
 
 @media (max-width: 720px) {
