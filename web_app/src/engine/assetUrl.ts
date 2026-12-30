@@ -11,7 +11,7 @@ export function resolveAppBaseUrl(): string {
 }
 
 const appBase = resolveAppBaseUrl();
-export const CAMPUS_ASSET_REVISION = 'campus-grade-one-stairs-v17';
+export const CAMPUS_ASSET_REVISION = 'campus-grade-one-classrooms-v18';
 
 export function resolveAssetUrl(path: string): string {
   return new URL(path, appBase).href;

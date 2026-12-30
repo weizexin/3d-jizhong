@@ -454,6 +454,15 @@ try {
   verifyArtsGalleries(routes);
   const gradeOneLayout = original.local_revision?.grade_one_rear_stair_toilet;
   if (gradeOneLayout) verifyGradeOneRearStairs(routes, gradeOneLayout);
+  const classrooms = original.local_revision?.academy_classrooms?.grade_one;
+  if (classrooms?.middle_ground_open_walks_xyz) {
+    assert.equal(classrooms.classroom_count, 34);
+    assert.deepEqual(classrooms.middle_ground_floor_open_bays, ['middle-102', 'middle-103']);
+    assert.equal(classrooms.middle_ground_open_walks_xyz.length, 3);
+    for (const [index, path] of classrooms.middle_ground_open_walks_xyz.entries()) {
+      routes.both(`高一中排首层空厅通行 ${index + 1}`, path, { tolerance: 0.15 });
+    }
+  }
   verifyWoodenWalk(routes, links.lanxi_art_boardwalk);
   console.log(`兰溪湖木栈道检查结束，累计通过 ${routes.completed} 条`);
   verifyBridgehead(routes, links.zhuangyuan_bridgehead);

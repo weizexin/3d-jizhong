@@ -1999,7 +1999,7 @@
         4.7,
         150.06407
       ],
-      "description": "高一学堂北、中、南三排教室及后侧楼梯间和厕所均为三层，临状元桥的老前楼为两层。每排每层四间教室，相邻各排由庭院两侧的楼梯和走廊连通。",
+      "description": "高一学堂北、中、南三排教室和后侧梯厕均为三层，临状元桥的老前楼为两层。每排每层四个开间，中排一楼两端为教室，中间两个开间贯通留空。",
       "blender_position": [
         -326.06359,
         -151.23046,
@@ -2071,14 +2071,14 @@
       ],
       "description": "北排一楼第一间教室。每两张暖黄木纹单人桌并排，走廊侧前后各一道门，中间两扇宽玻璃窗。",
       "walk_pos": [
-        -340.62146,
+        -339.32224,
         0.73,
-        114.94923
+        114.90385
       ],
       "camera_pos": [
-        -340.62146,
+        -339.32224,
         2.38,
-        114.94923
+        114.90385
       ],
       "camera_target": [
         -348.44669,
@@ -2091,13 +2091,13 @@
         0.73
       ],
       "blender_walk_pos": [
-        -340.62146,
-        -114.94923,
+        -339.32224,
+        -114.90385,
         0.73
       ],
       "blender_camera_pos": [
-        -340.62146,
-        -114.94923,
+        -339.32224,
+        -114.90385,
         2.38
       ],
       "blender_camera_target": [
@@ -17848,11 +17848,80 @@
           4.28,
           7.83
         ],
-        "classrooms_per_floor_per_row": 4,
-        "classroom_count": 36,
-        "classroom_clear_depth_m": 8.24,
-        "corridor_frontage_count": 48,
-        "rear_stair_and_restroom_storeys": 3
+        "classroom_count": 34,
+        "classroom_clear_depth_m": 9.54,
+        "corridor_frontage_count": 44,
+        "rear_stair_and_restroom_storeys": 3,
+        "bays_per_floor_per_row": 4,
+        "middle_ground_floor_classrooms": 2,
+        "middle_ground_floor_open_bays": [
+          "middle-102",
+          "middle-103"
+        ],
+        "middle_ground_open_walks_xyz": [
+          [
+            [
+              -332.82614,
+              0.73,
+              146.47528
+            ],
+            [
+              -332.65995,
+              0.73,
+              151.23437
+            ],
+            [
+              -332.49376,
+              0.73,
+              155.99347
+            ]
+          ],
+          [
+            [
+              -323.08208,
+              0.73,
+              146.13501
+            ],
+            [
+              -322.91589,
+              0.73,
+              150.8941
+            ],
+            [
+              -322.7497,
+              0.73,
+              155.6532
+            ]
+          ],
+          [
+            [
+              -336.77744,
+              0.73,
+              151.37816
+            ],
+            [
+              -318.7984,
+              0.73,
+              150.75032
+            ]
+          ]
+        ],
+        "bay_pitch_m": 9.75,
+        "forward_extension": {
+          "meters": 5.2,
+          "axis_origin_xz": [
+            -330,
+            151
+          ],
+          "axis_xz": [
+            0.9993907,
+            -0.0348995
+          ],
+          "rear_m": -17.292,
+          "teaching_end_m": 16.507999999999996,
+          "front_wall_m": 20.7,
+          "front_link_m": 28.9
+        }
       },
       "grade_two": {
         "teaching_storeys": 4,

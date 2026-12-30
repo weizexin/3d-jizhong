@@ -216,7 +216,7 @@ def main():
     ):
         built = kit.emit(name, collection=scene.collection)
         built['source_object'] = name
-        built['layout_source'] = '高一学堂三排每层四间教室 · 校园坐标'
+        built['layout_source'] = '高一学堂三排四开间 · 中排首层中间两开间留空 · 校园坐标'
         built['coordinate_system'] = 'Three.js world Y-up'
         export(scene, args.output / filename, collider=collider)
     report = {'room_count': len(rooms), 'desk_count': len(rooms) * 56, 'rooms': details}

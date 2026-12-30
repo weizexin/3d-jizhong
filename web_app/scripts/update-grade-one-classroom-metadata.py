@@ -25,13 +25,36 @@ def main():
         classroom[key]=xyz
         classroom[f'blender_{key}']=[xyz[0],-xyz[2],xyz[1]]
     classroom['description']='北排一楼第一间教室。每两张暖黄木纹单人桌并排，走廊侧前后各一道门，中间两扇宽玻璃窗。'
-    landmarks['grade_one']['description']='高一学堂北、中、南三排教室及后侧楼梯间和厕所均为三层，临状元桥的老前楼为两层。每排每层四间教室，相邻各排由庭院两侧的楼梯和走廊连通。'
+    landmarks['grade_one']['description'] = (
+        '高一学堂北、中、南三排教室和后侧梯厕均为三层，临状元桥的老前楼为两层。'
+        '每排每层四个开间，中排一楼两端为教室，中间两个开间贯通留空。'
+    )
     entry=data['local_revision']['academy_classrooms']['grade_one']
     floors = room_plan['floor_elevations_m']
-    if len(floors) != 3 or len(room_plan['rooms']) != 36:
-        raise ValueError('Expected the confirmed three-storey, 36-room layout')
+    bay_specs = room_plan['open_bays']
+    open_bays = [bay['id'] for bay in bay_specs]
+    if len(floors) != 3 or len(room_plan['rooms']) != 34 or open_bays != ['middle-102', 'middle-103']:
+        raise ValueError('Expected the three-storey layout with two open ground-floor bays')
+    first, second = bay_specs
+
+    def world(bay, along, across):
+        x, z = [p + along * a + across * b for p, a, b in zip(
+            bay['origin_xz'], bay['depth_axis_xz'], bay['width_axis_xz']
+        )]
+        return [round(x, 5), bay['floor_y'], round(z, 5)]
+
+    side_offset = first['width'] / 2 + .53
+    open_walks = [
+        [world(bay, bay['depth'] / 2, side * side_offset) for side in (-1, 0, 1)]
+        for bay in bay_specs
+    ]
+    open_walks.append([world(first, .65, 0), world(second, second['depth'] - .65, 0)])
+    entry.pop('classrooms_per_floor_per_row', None)
     entry.update(teaching_storeys=len(floors), rear_stair_and_restroom_storeys=3,
-                 model_storey_elevations_m=floors, classrooms_per_floor_per_row=4,
+                 model_storey_elevations_m=floors, bays_per_floor_per_row=4,
+                 middle_ground_floor_classrooms=2, middle_ground_floor_open_bays=open_bays,
+                 middle_ground_open_walks_xyz=open_walks,
+                 bay_pitch_m=room_plan['bay_pitch_m'], forward_extension=room_plan['front_extension'],
                  classroom_count=len(room_plan['rooms']), classroom_clear_depth_m=round(front['depth'], 2),
                  corridor_frontage_count=sum(len(room['corridor_sides']) for room in room_plan['rooms']))
     path.write_text(json.dumps(data,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')

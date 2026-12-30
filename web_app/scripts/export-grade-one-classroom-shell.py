@@ -131,7 +131,7 @@ class Classroom:
         self.box(self.physical,start,end,off-.02,off+.02,bottom,top,'glass')
         self.box(self.visible,start-.055,end+.055,off-.20,off+.20,bottom-.050,bottom,'concrete')
 
-    def build(self, separate_wall):
+    def build_floor(self, separate_wall):
         half,depth = self.half,self.depth
         for mesh in (self.visible,self.physical):
             self.box(mesh,-separate_wall/2,depth+separate_wall/2,-half-WALL-.025,half+WALL+.025,
@@ -140,6 +140,10 @@ class Classroom:
             z0,z1=sorted((side*(half+WALL),side*(half+.718)))
             self.box(self.visible,-separate_wall/2,depth+separate_wall/2,z0,z1,-FLOOR_THICKNESS,.003,'threshold')
             self.box(self.physical,-separate_wall/2,depth+separate_wall/2,z0,z1,-FLOOR_THICKNESS,0,'threshold')
+
+    def build(self, separate_wall):
+        half,depth = self.half,self.depth
+        self.build_floor(separate_wall)
         self.horizontal(self.visible,0,depth,-half,half,.009,'grout')
         nx,nz=ceil(depth/.64),ceil(2*half/.64)
         for i in range(nx):
@@ -149,7 +153,7 @@ class Classroom:
                 self.horizontal(self.visible,depth*i/nx+.004,depth*(i+1)/nx-.004,
                                 -half+2*half*j/nz+.004,-half+2*half*(j+1)/nz-.004,.013,mat)
         self.solid(-separate_wall,0,-half,half,0,ROOM_TOP,'plaster')
-        if self.room['id'].endswith('04'):
+        if self.room['id'].endswith('04') or self.room.get('partition_after'):
             self.solid(depth,depth+separate_wall,-half,half,0,ROOM_TOP,'plaster')
         self.horizontal(self.visible,0,depth,-half,half,3.30,'ceiling',reverse=True)
         self.box(self.physical,0,depth,-half,half,3.30,3.34,'ceiling')
@@ -187,11 +191,19 @@ def main():
     exporter=import_module('relocate-qingling-square')
     data=json.loads(args.layout.read_text(encoding='utf-8'))
     rooms=data['rooms']
+    opens=data.get('open_bays', [])
     floors = data['floor_elevations_m']
-    assert len(rooms) == 4 * len(data['rows']) * len(floors)
+    assert sorted(bay['id'] for bay in opens) == ['middle-102', 'middle-103']
+    assert len(rooms) + len(opens) == 4 * len(data['rows']) * len(floors)
     render_mesh, collision_mesh=geo.Mesh(),geo.Mesh()
     for room in rooms:
         Classroom(room,geo,render_mesh,collision_mesh).build(data['partition_m'])
+    for bay in opens:
+        hall = Classroom(bay, geo, render_mesh, collision_mesh)
+        hall.build_floor(data['partition_m'])
+        half_partition = data['partition_m'] / 2
+        hall.horizontal(render_mesh, -half_partition, hall.depth + half_partition, -hall.half - WALL,
+                        hall.half + WALL, .009, 'threshold')
     args.output.mkdir(parents=True,exist_ok=True)
     for kind,mesh,physical in [('教室楼体',render_mesh,False),('教室楼体碰撞',collision_mesh,True)]:
         name='高一学堂 · 四间'+kind
