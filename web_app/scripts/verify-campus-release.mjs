@@ -334,6 +334,41 @@ function verifyArtsGalleries(routes) {
   console.log(`文科楼洞口与栏板探测 ${artsFixture.rays.length} 点`);
 }
 
+function verifyGradeOneRearStairs(routes, layout) {
+  const heights = layout.floor_levels_m;
+  assert.equal(heights.length, 3);
+  assert.equal(layout.entrances.length, 2);
+  const toWorld = ([q, y, r]) => [-330 + 0.999390304 * q + 0.034913704 * r, y, 151 - 0.034913704 * q + 0.999390304 * r];
+
+  for (const [index, center] of [-17.51, 17.27].entries()) {
+    for (const [floor, low] of heights.slice(0, -1).entries()) {
+      const high = heights[floor + 1];
+      const landing = (low + high) / 2;
+      const path = [
+        [-17.25, low, center], [-19.1, low, center], [-19.2, low, center - 0.74],
+        [-19.92, low, center - 0.74], [-22.72, landing, center - 0.74],
+        [-23.4, landing, center - 0.74], [-23.4, landing, center + 0.74],
+        [-22.72, landing, center + 0.74], [-19.92, high, center + 0.74],
+        [-19.14, high, center + 0.74], [-19.07, high, center], [-17.25, high, center],
+      ];
+      routes.both(`高一后侧梯 ${index + 1} 从 ${floor + 1} 楼到 ${floor + 2} 楼`,
+        path.map(toWorld), { tolerance: 0.3 });
+    }
+    for (const [floor, height] of heights.entries()) {
+      routes.both(`高一后廊到厕所 ${index + 1} 组 ${floor + 1} 楼`, [
+        [-17.2, height, center], [-15.6, height, center], [-13.3, height, center],
+      ].map(toWorld), { tolerance: 0.15 });
+      routes.both(`高一连续后廊 ${index + 1} 组 ${floor + 1} 楼`, [
+        [-16.45, height, center - 4.4], [-16.45, height, center], [-16.45, height, center + 4.4],
+      ].map(toWorld), { tolerance: 0.15 });
+    }
+    for (const q of [-6.1, 5.1]) {
+      const [x, y, z] = toWorld([q, 5, center]);
+      assert.equal(routes.physics.raycastGroundY(x, z, y, 3.5), null, '高一中庭的旧楼梯或桥板未清除');
+    }
+  }
+}
+
 function verifyWoodenWalk(routes, boardwalk) {
   const sections = boardwalk.centerline_xyz;
   assert(sections.length >= 40 && boardwalk.clear_width_m >= 4, '临湖木廊缺少连续路径或净宽不足');
@@ -399,6 +434,9 @@ try {
   const draco = await loadDracoDecoder();
   for (const kind of ['campus', 'academies']) {
     const root = extractColliders(kind, draco, material);
+    if (original.local_revision?.grade_one_rear_stair_toilet) {
+      assert(!root.children.some(({ name }) => name.includes('两院四处楼梯和接桥')), '发布碰撞包含已拆除的高一中庭梯');
+    }
     const count = physics.addStaticTrimeshes(root);
     root.traverse((node) => node.geometry?.dispose());
     assert(count.colliders && count.triangles, `缺少碰撞几何 ${kind}`);
@@ -414,6 +452,8 @@ try {
   verifyBSeat(routes, landmarks);
   console.log(`男三 B 座路边入口检查结束，累计通过 ${routes.completed} 条`);
   verifyArtsGalleries(routes);
+  const gradeOneLayout = original.local_revision?.grade_one_rear_stair_toilet;
+  if (gradeOneLayout) verifyGradeOneRearStairs(routes, gradeOneLayout);
   verifyWoodenWalk(routes, links.lanxi_art_boardwalk);
   console.log(`兰溪湖木栈道检查结束，累计通过 ${routes.completed} 条`);
   verifyBridgehead(routes, links.zhuangyuan_bridgehead);

@@ -1,12 +1,19 @@
 # 中山纪念中学翠亨校区 3D 校园漫游
 
-[在线体验最新版](https://bi1wjd-imini-series.tail467cc3.ts.net:10000/project/3d-jizhong/) · [校园俯视图](web_app/public/assets/minimap_bg.png) · [网页开发与模型说明](web_app/README.md)
+[在线体验最新版](https://campus.bi1wjd.tech/) · [Tailscale 备用入口](https://bi1wjd-imini-series.tail467cc3.ts.net:10000/project/3d-jizhong/) · [校园俯视图](web_app/public/assets/minimap_bg.png) · [网页开发与模型说明](web_app/README.md)
 
 在浏览器中鸟瞰翠亨校园、第一人称步行或沿导览路线巡游。网站基于 Three.js 和 Rapier3D，校园资产使用 Blender 建模与导出。桌面和手机均可使用小地图、地标搜索、场景设置和明信片截图。
 
 ## 最新更新
 
 <!-- 每次发布时更新此节，列出本次改动和验收。 -->
+**v17 · 2026-12-30**
+
+- 高一学堂两处后侧绿瓦屋顶跨过走廊，靠中庭侧是厕所，外侧为三层两跑楼梯。清理两处中庭里的旧梯、接桥和碰撞，补齐上层临空栏杆。
+- 恢复高一、高二校园边缘和田径场西侧接路，以及文科楼去网球场的两侧双向路和横接路。按既有路面清除遮挡地表，七段道路抽测净宽至少 5.5 米。
+- 重新渲染小地图和分享封面。校园的 HTTPS 主入口更新为 `campus.bi1wjd.tech`。
+- 发布包通过 92 条步行走测，其中 32 条验证高一后梯、后廊和厕所入口。
+
 **v16 · 2026-12-30**
 
 - 校园鸟瞰先出画，步行碰撞随后加载。点步行或从地标出发时会显示准备状态，加载失败后可再次尝试。
@@ -49,7 +56,7 @@ npm run verify:release
 
 也可以用 `npm run verify:release -- /path/to/release` 检查准备上线的静态包。
 
-网页入口与静态资源位于 `web_app/dist/`。发布到子路径时保留目录结构，并以带末尾斜杠的路径访问。线上更新使用同一个[固定公网入口](https://bi1wjd-imini-series.tail467cc3.ts.net:10000/project/3d-jizhong/)。
+网页入口与静态资源位于 `web_app/dist/`。发布时保留目录结构，并以带末尾斜杠的地址访问。正式公网入口由 Cloudflare Tunnel 接入校园静态站。 [固定公网入口](https://campus.bi1wjd.tech/)
 
 ## 仓库结构
 

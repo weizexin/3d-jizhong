@@ -3,7 +3,7 @@ import { resolveAssetUrl } from '../engine/assetUrl';
 import { useAppStore } from '../store/useAppStore';
 
 const BYTES_PER_MB = 1_000_000;
-const CAMPUS_COVER = resolveAssetUrl('assets/campus-cover-v16.jpg');
+const CAMPUS_COVER = resolveAssetUrl('assets/campus-cover-v17.jpg');
 
 export function LoadingScreen() {
   const phase = useAppStore((state) => state.phase);
