@@ -3845,14 +3845,14 @@
         -366.49578
       ],
       "camera_pos": [
-        -374.05,
-        31.711,
-        -334.5004
+        -310.15,
+        54.95568,
+        -278.49578
       ],
       "camera_target": [
-        -352.05,
-        16.711,
-        -351.5004
+        -351.15,
+        16.95568,
+        -366.49578
       ],
       "description": "第三饭堂和男生三区广场下方的宽直台阶，在理科楼侧沿现有道路坡度收口。",
       "blender_position": [
@@ -3861,14 +3861,14 @@
         16.95568
       ],
       "blender_camera_pos": [
-        -374.05,
-        334.5004,
-        31.711
+        -310.15,
+        278.49578,
+        54.95568
       ],
       "blender_camera_target": [
-        -352.05,
-        351.5004,
-        16.711
+        -351.15,
+        366.49578,
+        16.95568
       ],
       "survey": {
         "id": 62,
@@ -3882,13 +3882,13 @@
       },
       "walk_pos": [
         -384.85,
-        31.82,
-        -351.9439
+        31.839,
+        -370.782
       ],
       "blender_walk_pos": [
         -384.85,
-        351.9439,
-        31.82
+        370.782,
+        31.839
       ],
       "stair_route": {
         "start": [
@@ -8057,16 +8057,16 @@
   "export_stats": {
     "zone_01_heritage_core.glb": {
       "path": "web_app/public/assets/zones/zone_01_heritage_core.glb",
-      "bytes": 19713816,
-      "size_mb": 18.801,
-      "size_mb_decimal": 19.714,
+      "bytes": 19863376,
+      "size_mb": 18.943,
+      "size_mb_decimal": 19.863,
       "faces": 1661823,
       "objects": 180,
       "materials_count": 107,
       "draco_enabled": true,
       "max_bytes_limit": 25000000,
       "max_faces_limit": null,
-      "sha256": "b5e4e5836df4ba8270ff64a130c4f41ebb8ef1e665faff060b5eedb54997e34a"
+      "sha256": "12d9a05f5a88bcebd3425a7e41ab6e2f98d405b022d2b57f637c5f44923f407e"
     },
     "zone_02_campus_modern.glb": {
       "path": "web_app/public/assets/zones/zone_02_campus_modern.glb",
@@ -8096,31 +8096,31 @@
     },
     "campus_collider.glb": {
       "path": "web_app/public/assets/colliders/campus_collider.glb",
-      "bytes": 4286048,
-      "size_mb": 4.087,
-      "size_mb_decimal": 4.286,
+      "bytes": 4393852,
+      "size_mb": 4.19,
+      "size_mb_decimal": 4.394,
       "faces": 212400,
       "objects": 134,
       "materials_count": 0,
       "draco_enabled": true,
       "max_bytes_limit": 8000000,
       "max_faces_limit": 180000,
-      "sha256": "96a006eef5a783427c11a3c8e3df3b734a13734902ebc96a4ee02209555a9e9c"
+      "sha256": "2d96d6fd40c62a8e03cbb42065b3eccf8d759463497b8b79241ff5a077385fd7"
     },
     "academies_v50.glb": {
-      "bytes": 53251260,
-      "size_mb": 50.784,
-      "size_mb_decimal": 53.251,
-      "sha256": "b39a650ee48f010bf4a84c275e620e74d09956bda8b2f6d4fcb9d0271b38ec36",
+      "bytes": 52975844,
+      "size_mb": 50.522,
+      "size_mb_decimal": 52.976,
+      "sha256": "d6a150e65a99feb1f2e0d8e9bb26062950ac569bc9b7c886fdd45f9adcaece8a",
       "faces": 6028684,
       "objects": 155,
       "materials_count": 430
     },
     "academies_v50_collider.glb": {
-      "bytes": 5070760,
-      "size_mb": 4.836,
-      "size_mb_decimal": 5.071,
-      "sha256": "cdd39b2779d3d7ca335e8c8a84cc0e747c5b8a96f90282c7db4834e407ff2f2c",
+      "bytes": 4748628,
+      "size_mb": 4.529,
+      "size_mb_decimal": 4.749,
+      "sha256": "36c5e46d94d08e6d5d5426c13e8455ee1c511150422283980a820c3556d4a8db",
       "faces": 385626,
       "objects": 95,
       "materials_count": 0
@@ -18717,6 +18717,12 @@
           "groundTriangles": 392
         }
       ]
+    },
+    "terrain_continuity": {
+      "source": "约 30 米高程资料提供地貌趋势。模型接缝以上一版地面及走测标高为准。",
+      "inspection_grid_m": 2,
+      "inner_repair_area_m2": 10041.917,
+      "terrain_changes": "外围缺口按粗高程与现有地面边界衔接。校内自然坡面按原高程做有限平滑，保留道路、阶梯、门槛和球场的既定标高。"
     }
   },
   "horizontal_scale": 1.078,

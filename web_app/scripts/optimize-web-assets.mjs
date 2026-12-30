@@ -85,6 +85,37 @@ function writeCompressedGlb(directory, stem, glb) {
   return { filename, bytes: compressed.byteLength };
 }
 
+// The runtime contract is LandmarksData in src/types.ts. Keep survey records
+// and construction metadata in the original file for modelling and inspection.
+function writeStartupAssets(rawLandmarks) {
+  const fields = (value, keys) => Object.fromEntries(
+    keys.filter((key) => Object.hasOwn(value, key)).map((key) => [key, value[key]]),
+  );
+  const landmarks = Buffer.from(JSON.stringify({
+    ...fields(rawLandmarks, ['schema_version', 'horizontal_scale']),
+    world_bounds: fields(rawLandmarks.world_bounds, ['min', 'max', 'center', 'size', 'campus_outline', 'north_direction']),
+    spawn_point: fields(rawLandmarks.spawn_point, ['position', 'target', 'forward', 'height_above_ground_m']),
+    landmarks: rawLandmarks.landmarks.map((landmark) => fields(landmark, [
+      'id', 'name', 'category', 'zone', 'zone_asset', 'position', 'camera_pos', 'camera_target', 'walk_pos', 'description',
+    ])),
+    tour_keyframes: rawLandmarks.tour_keyframes.map((keyframe) => fields(keyframe, [
+      'id', 'name', 'time', 'duration_hint_s', 'position', 'target', 'camera_pos', 'camera_target', 'description',
+    ])),
+  }));
+  const filename = `landmarks.${sha256Short(landmarks)}.json`;
+  fs.writeFileSync(path.join(OPT_DIR, filename), landmarks);
+
+  const collider = (stem) => {
+    const source = fs.readFileSync(path.join(ASSETS_DIR, 'colliders', `${stem}.glb`));
+    const packed = writeCompressedGlb(OPT_DIR, stem, source);
+    return { url: `optimized/${packed.filename}`, bytes: packed.bytes };
+  };
+  return {
+    landmarks: { url: `optimized/${filename}`, bytes: landmarks.byteLength },
+    colliders: { campus: collider('campus_collider'), academies: collider('academies_v50_collider') },
+  };
+}
+
 function formatCellCoord(n) {
   return n < 0 ? `m${Math.abs(n)}` : `${n}`;
 }
@@ -2001,6 +2032,7 @@ async function main() {
       bytes: macroBytes,
       triangles: macroTrisTotal,
     },
+    startup: writeStartupAssets(rawLandmarks),
     tiles: manifestTiles,
   };
 
@@ -2008,6 +2040,8 @@ async function main() {
   const checkPaths = [
     manifest.palette.url,
     manifest.macroShell.url,
+    manifest.startup.landmarks.url,
+    ...Object.values(manifest.startup.colliders).map(({ url }) => url),
     ...manifest.tiles.map((t) => t.url),
   ];
   for (const rel of checkPaths) {
@@ -2024,6 +2058,8 @@ async function main() {
   console.log('\n=== [optimize-web-assets] 产物校验通过 ===');
   console.log(`  总耗时: ${((Date.now() - t0) / 1000).toFixed(2)} s`);
   console.log(`  首屏全校全景包 (macroShell.gz + palette): ${formatMB(macroBytes + paletteBuf.byteLength)}`);
+  const { landmarks, colliders } = manifest.startup;
+  console.log(`  首屏地标和碰撞包: ${formatMB(landmarks.bytes + colliders.campus.bytes + colliders.academies.bytes)}`);
   const streamedTiles = manifestTiles.filter((tile) => !tile.completeInShell);
   const streamedBytes = streamedTiles.reduce((sum, tile) => sum + tile.bytes, 0);
   console.log(`  高精需另取 ${streamedTiles.length}/${manifestTiles.length} 块: ${formatMB(streamedBytes)} (所有高精文件 ${formatMB(totalTilesBytes)}，源 4 份可视 GLB ${formatMB(srcVisualBytes)})`);

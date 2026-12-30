@@ -97,6 +97,13 @@ interface CampusTileManifest {
   compression?: 'gzip';
   palette: { url: string };
   macroShell: { url: string };
+  startup?: {
+    landmarks?: { url: string };
+    colliders?: {
+      campus?: { url: string };
+      academies?: { url: string };
+    };
+  };
   tiles: CampusTile[];
 }
 
@@ -362,6 +369,7 @@ export class WorldEngine {
   private async initTiles(manifest: CampusTileManifest): Promise<boolean> {
     const macroUrl = resolveAssetUrl(`assets/${manifest.macroShell.url}`);
     const paletteUrl = resolveAssetUrl(`assets/${manifest.palette.url}`);
+    const startup = import.meta.env.PROD ? manifest.startup : undefined;
     this.callbacks.onProgress?.(0.05, '正在下载全校全景与碰撞模型…');
     const visual = Promise.all([
       this.downloadModel(paletteUrl).then((bytes) => JSON.parse(new TextDecoder().decode(bytes)) as PaletteData),
@@ -375,10 +383,10 @@ export class WorldEngine {
     });
     const [assets, data, physics, collider, academyCollider] = await Promise.all([
       visual,
-      this.withRetry('读取地标清单', () => this.loadLandmarks()),
+      this.withRetry('读取地标清单', () => this.loadLandmarks(startup?.landmarks?.url)),
       this.createPhysics(),
-      this.downloadModel(COLLIDER_ASSET),
-      this.downloadModel(ACADEMIES_COLLIDER_ASSET),
+      this.downloadStartupCollider(COLLIDER_ASSET, startup?.colliders?.campus?.url),
+      this.downloadStartupCollider(ACADEMIES_COLLIDER_ASSET, startup?.colliders?.academies?.url),
     ]);
     this.ensureActive();
     if (!assets) return false;
@@ -604,19 +612,47 @@ export class WorldEngine {
     throw new Error(`[${stage}] ${detail}`);
   }
 
-  private async loadLandmarks(): Promise<LandmarksData> {
-    const response = await fetch(LANDMARKS_ASSET, { signal: this.assetRequests.signal });
-    if (!response.ok) {
-      throw new Error(`landmarks.json 加载失败（HTTP ${response.status}）`);
+  private async loadLandmarks(packedPath?: string): Promise<LandmarksData> {
+    const read = async (url: string, cache?: RequestCache): Promise<LandmarksData> => {
+      const response = await fetch(url, { cache, signal: this.assetRequests.signal });
+      if (!response.ok) throw new Error(`地标清单加载失败（HTTP ${response.status}）`);
+      return await response.json() as LandmarksData;
+    };
+    if (packedPath && /^optimized\/landmarks\.[a-f0-9]{8}\.json$/.test(packedPath)) {
+      try {
+        const data = await read(resolveAssetUrl(`assets/${packedPath}`), 'force-cache');
+        if (data?.world_bounds?.min && data.spawn_point?.position &&
+            Array.isArray(data.landmarks) && Array.isArray(data.tour_keyframes)) return data;
+      } catch {
+        this.ensureActive();
+      }
     }
-    return (await response.json()) as LandmarksData;
+    return read(LANDMARKS_ASSET);
+  }
+
+  private async downloadStartupCollider(rawUrl: string, packedPath?: string): Promise<ArrayBuffer> {
+    if (typeof DecompressionStream === 'function' && packedPath &&
+        /^optimized\/(?:campus_collider|academies_v50_collider)\.[a-f0-9]{8}\.glb\.gz$/.test(packedPath)) {
+      try {
+        const bytes = await this.downloadModel(resolveAssetUrl(`assets/${packedPath}`), undefined, 0);
+        const model = await this.unpackModel(bytes);
+        if (model.byteLength >= 12) {
+          const header = new DataView(model);
+          if (header.getUint32(0, true) === 0x46546c67 && header.getUint32(4, true) === 2 &&
+              header.getUint32(8, true) === model.byteLength) return model;
+        }
+      } catch {
+        this.ensureActive();
+      }
+    }
+    return this.downloadModel(rawUrl);
   }
 
   private ensureActive(): void {
     if (this.assetRequests.signal.aborted) throw new Error('模型加载已取消');
   }
 
-  private downloadModel(url: string, onProgress?: DownloadProgress): Promise<ArrayBuffer> {
+  private downloadModel(url: string, onProgress?: DownloadProgress, retries?: number): Promise<ArrayBuffer> {
     let attempt = 0;
     return this.withRetry('下载模型', async () => {
       this.ensureActive();
@@ -656,16 +692,20 @@ export class WorldEngine {
       if (received !== total) throw new Error(`模型下载不完整（${received} / ${total}）`);
       onProgress(received, total);
       return bytes.buffer;
-    });
+    }, retries);
+  }
+
+  private unpackModel(bytes: ArrayBuffer): Promise<ArrayBuffer> | ArrayBuffer {
+    // 如服务器已按 Content-Encoding 解压，响应会直接以 GLB 文件头开头。
+    const header = new Uint8Array(bytes, 0, Math.min(2, bytes.byteLength));
+    return header[0] === 0x1f && header[1] === 0x8b
+      ? new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
+      : bytes;
   }
 
   private async decodeModel(url: string, bytes: ArrayBuffer): Promise<THREE.Object3D> {
     this.ensureActive();
-    // 如服务器已按 Content-Encoding 解压，响应会直接以 GLB 文件头开头。
-    const header = new Uint8Array(bytes, 0, Math.min(2, bytes.byteLength));
-    const modelBytes = header[0] === 0x1f && header[1] === 0x8b
-      ? await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
-      : bytes;
+    const modelBytes = await this.unpackModel(bytes);
     this.ensureActive();
     const gltf = await this.gltfLoader.parseAsync(modelBytes, new URL('./', url).href);
     if (this.assetRequests.signal.aborted) this.disposeMeshes(gltf.scene);
