@@ -728,14 +728,17 @@ function simplifySingleMaterialGeometry(
     return computeCreaseNormals(compacted.positions, compacted.indices, creaseCos);
   }
   const targetIndexCount = Math.max(12, Math.floor(targetTris) * 3);
-  let [simplified] = MeshoptSimplifier.simplify(
-    welded.indices,
-    welded.positions,
-    3,
-    targetIndexCount,
-    targetError,
-    flags,
-  );
+  let simplified = welded.indices;
+  if (welded.indices.length > targetIndexCount) {
+    [simplified] = MeshoptSimplifier.simplify(
+      welded.indices,
+      welded.positions,
+      3,
+      targetIndexCount,
+      targetError,
+      flags,
+    );
+  }
   let useIdx = simplified.length >= 3 ? simplified : welded.indices;
   let usePos = welded.positions;
 
@@ -744,14 +747,17 @@ function simplifySingleMaterialGeometry(
     const coarseSnap = Math.max(snapMeters * 6, 0.08);
     const coarseWelded = weldPositionsForSimplify(usePos, useIdx, coarseSnap);
     if (coarseWelded.indices.length >= 3) {
-      const [coarseSimp] = MeshoptSimplifier.simplify(
-        coarseWelded.indices,
-        coarseWelded.positions,
-        3,
-        targetIndexCount,
-        Math.min(0.5, targetError * 3),
-        [],
-      );
+      let coarseSimp = coarseWelded.indices;
+      if (coarseWelded.indices.length > targetIndexCount) {
+        [coarseSimp] = MeshoptSimplifier.simplify(
+          coarseWelded.indices,
+          coarseWelded.positions,
+          3,
+          targetIndexCount,
+          Math.min(0.5, targetError * 3),
+          [],
+        );
+      }
       if (coarseSimp.length >= 3 && coarseSimp.length < useIdx.length) {
         usePos = coarseWelded.positions;
         useIdx = coarseSimp;

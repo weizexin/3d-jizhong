@@ -1,0 +1,135 @@
+{
+  "patterns": {
+    "clay": {
+      "period_m": [
+        0.96,
+        0.96
+      ],
+      "faces": "wall",
+      "tone_compensation": 1.14
+    },
+    "historic_clay": {
+      "period_m": [
+        0.96,
+        0.84
+      ],
+      "faces": "wall",
+      "tone_compensation": 1.13
+    },
+    "fine_clay": {
+      "period_m": [
+        0.94,
+        0.72
+      ],
+      "faces": "wall",
+      "tone_compensation": 1.12
+    },
+    "mineral": {
+      "period_m": [
+        1.52,
+        1.52
+      ],
+      "faces": "all",
+      "tone_compensation": 1.14
+    },
+    "render": {
+      "period_m": [
+        1.88,
+        1.88
+      ],
+      "faces": "wall",
+      "tone_compensation": 1.11
+    },
+    "roof_felt": {
+      "period_m": [
+        1.68,
+        1.68
+      ],
+      "faces": "all",
+      "tone_compensation": 1.11
+    }
+  },
+  "assets": {
+    "zones/academies_v50.glb": [
+      {
+        "node": "06 图书馆 · 连续阅览楼与临水楼梯塔",
+        "materials": {
+          "图书馆 · 红砖主体": "fine_clay",
+          "图书馆 · 楼梯间暗红砖": "fine_clay",
+          "图书馆 · 外挑白色平台": "mineral",
+          "图书馆 · 近水灰石基座": "mineral"
+        }
+      },
+      {
+        "node": "图书馆 · 临水塔折返梯与层板",
+        "materials": {
+          "图书馆临水楼梯浅灰踏板": "mineral"
+        }
+      },
+      {
+        "node": "医务室 · 两层排屋",
+        "materials": {
+          "医务室 · 两层排屋 · wall": "render",
+          "医务室 · 两层排屋 · base": "mineral",
+          "医务室 · 两层排屋 · roof": "roof_felt"
+        }
+      },
+      {
+        "node": "29 新科学馆 · 红砖绿瓦馆舍",
+        "materials": {
+          "新科学馆 · 红砖": "clay",
+          "新科学馆 · 米白横带与檐底": "mineral"
+        }
+      },
+      {
+        "node": "29 新科学馆 · 场坪与中庭",
+        "materials": {
+          "新科学馆 · 花岗岩坡道": "mineral"
+        }
+      },
+      {
+        "node": "旧艺术馆 · 红砖立面及前坪",
+        "materials": {
+          "旧艺术馆 · 红砖": "fine_clay",
+          "旧艺术馆 · 浅灰基脚与压顶": "mineral"
+        }
+      }
+    ],
+    "zones/zone_02_campus_modern.glb": [
+      {
+        "node": "初中教学楼 · 四翼与内院",
+        "materials": {
+          "初中学堂 · 红砖": "clay",
+          "初中学堂 · 浅灰门廊石": "mineral"
+        }
+      },
+      {
+        "node": "L 形教学楼",
+        "materials": {
+          "初中学堂 · 红砖": "clay"
+        }
+      },
+      {
+        "node": "旧科学馆 · 五层 · 红砖外壳、楼板和屋顶",
+        "materials": {
+          "旧科学馆 · 五层 · 红砖": "historic_clay",
+          "旧科学馆 · 五层 · 红砖阴面": "historic_clay",
+          "旧科学馆 · 五层 · 屋顶灰色防水层": "roof_felt"
+        }
+      },
+      {
+        "node": "校友楼 · 确认图楼体",
+        "materials": {
+          "校友楼 · 暖灰墙": "render"
+        }
+      },
+      {
+        "node": "校友楼 · 实拍门廊和竖字",
+        "materials": {
+          "校友楼实拍 · 塔体红砖": "fine_clay",
+          "校友楼实拍 · 门廊浅灰石": "mineral"
+        }
+      }
+    ]
+  }
+}

@@ -7607,29 +7607,29 @@
   "export_stats": {
     "zone_01_heritage_core.glb": {
       "path": "web_app/public/assets/zones/zone_01_heritage_core.glb",
-      "bytes": 19448692,
-      "size_mb": 18.548,
-      "size_mb_decimal": 19.449,
+      "bytes": 19556956,
+      "size_mb": 18.651,
+      "size_mb_decimal": 19.557,
       "faces": 1662443,
       "objects": 180,
       "materials_count": 107,
       "draco_enabled": true,
       "max_bytes_limit": 25000000,
       "max_faces_limit": null,
-      "sha256": "81fd775fc7a63c754fe9c32f090d450ffa985af5546a93992301bc04795e140e"
+      "sha256": "7021037ba3071e6f69bfccd4c783fee37118b0b119d706e4a2ab80f312903a85"
     },
     "zone_02_campus_modern.glb": {
       "path": "web_app/public/assets/zones/zone_02_campus_modern.glb",
-      "bytes": 17670204,
-      "size_mb": 16.852,
-      "size_mb_decimal": 17.67,
+      "bytes": 19244336,
+      "size_mb": 18.353,
+      "size_mb_decimal": 19.244,
       "faces": 806341,
       "objects": 235,
       "materials_count": 266,
       "draco_enabled": true,
       "max_bytes_limit": 25000000,
       "max_faces_limit": null,
-      "sha256": "edf831d3252ecc93d8d20d249819dbe00e71a33796181ce67368ea5796c8ab7c"
+      "sha256": "a807a81af8759620df4688924fcf3537108fbf8eceb2aeccd6dc0f2e92a1a171"
     },
     "zone_03_foliage.glb": {
       "path": "web_app/public/assets/zones/zone_03_foliage.glb",
@@ -7658,10 +7658,10 @@
       "sha256": "61efbde251cc8494014eae3c1a12ada69ac24ce7c21c0b66bdcbc63328881826"
     },
     "academies_v50.glb": {
-      "bytes": 54180580,
-      "size_mb": 51.671,
-      "size_mb_decimal": 54.181,
-      "sha256": "c6ffbe6423d17df80c6748222b3b6ef8b36e10cf1632e2123b9370a658e37b97",
+      "bytes": 57608180,
+      "size_mb": 54.939,
+      "size_mb_decimal": 57.608,
+      "sha256": "a5a80ebd5e2d59146762990b55bd60e3ad25f55f13f7f78af074e767521b699d",
       "faces": 2326677,
       "objects": 123,
       "materials_count": 430
