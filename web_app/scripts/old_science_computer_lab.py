@@ -42,7 +42,7 @@ def computer_station(mesh, station_x, tower_x, desk_y):
 def build_lab(width, depth, height):
     """Return (mesh, blocker boxes) for the old science computer lab."""
     mesh, blockers = build_classroom(
-        width, depth, height, variant='classic', details=False)
+        width, depth, height, variant='classic', details=False, computer_lab=True)
     for desk_x, desk_y, _desk_width, _desk_depth in desk_positions(width, depth, ()):
         for side in (-1, 1):
             computer_station(

@@ -1,0 +1,10 @@
+{
+  "campus": "纪中高一学堂",
+  "coordinate_system": "Three.js XZ m",
+  "stairs": [
+    {"id":"A","center_xz_m":[-325.40,133.30]},
+    {"id":"B","center_xz_m":[-323.45,168.12]},
+    {"id":"C","center_xz_m":[-335.71,168.38]},
+    {"id":"D","center_xz_m":[-337.11,133.26]}
+  ]
+}

@@ -395,7 +395,7 @@ def update_landmarks(source, output, report):
         ('grade_one', 'grade_one_classroom', '高一学堂教室', '北排 101',
          '北排一层教室。木色课桌上摆着书本，窗侧设深绿布帘，讲台上方是绿板、教学屏与条形灯。'),
         ('junior_academy', 'grade_two_classroom', '高二学堂教室', '靠前排 1层教室1',
-         '靠前排一层教室。走廊的红砖柱与灰地砖衔接教室门口，室内布置蓝绿边课桌、绿板、教学屏和吊扇。'),
+         '靠前排一层教室。走廊的红砖柱与灰地砖衔接教室门口，室内摆放并排的暖黄色单人课桌，配有绿板、教学屏和吊扇。'),
     )
     for parent, key, name, room_name, description in tours:
         old = next((item for item in landmarks if item['id'] == key), None)
