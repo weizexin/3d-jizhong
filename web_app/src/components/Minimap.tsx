@@ -63,9 +63,14 @@ export function Minimap() {
     if (!loadMap || mapImage) return;
     const image = new Image();
     image.onload = () => setMapImage(image);
-    image.src = resolveAssetUrl(`assets/minimap_bg.png?rev=${CAMPUS_ASSET_REVISION}`);
+    image.onerror = () => {
+      image.onerror = null;
+      image.src = resolveAssetUrl(`assets/minimap_bg.png?rev=${CAMPUS_ASSET_REVISION}`);
+    };
+    image.src = resolveAssetUrl(`assets/minimap_bg.webp?rev=${CAMPUS_ASSET_REVISION}`);
     return () => {
       image.onload = null;
+      image.onerror = null;
     };
   }, [loadMap, mapImage]);
 

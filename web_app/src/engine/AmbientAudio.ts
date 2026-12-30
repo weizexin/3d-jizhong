@@ -29,6 +29,10 @@ function getAudioContextCtor(): AudioContextCtor | null {
   return window.AudioContext ?? win.webkitAudioContext ?? null;
 }
 
+function isDocumentHidden(): boolean {
+  return typeof document !== 'undefined' && document.hidden;
+}
+
 /**
  * 纯 Web Audio API 程序化声景：零音频文件依赖。
  * - 默认关闭，仅在用户手势触发 setEnabled(true) 时创建并 resume AudioContext；
@@ -47,7 +51,6 @@ export class AmbientAudio {
 
   private readonly activeSources = new Set<AudioScheduledSourceNode>();
   private readonly managedNodes = new Set<AudioNode>();
-  private readonly nodeCleanupTimers = new Set<number>();
 
   private birdTimer: number | null = null;
   private chimeTimer: number | null = null;
@@ -57,6 +60,12 @@ export class AmbientAudio {
   private enabled = false;
   private disposed = false;
   private timeOfDay: TimeOfDayKey = 'sunset';
+
+  constructor() {
+    globalThis.document?.addEventListener('visibilitychange', this.onVisibilityChange);
+    globalThis.document?.addEventListener('pointerup', this.resumeOnGesture);
+    globalThis.document?.addEventListener('keydown', this.resumeOnGesture);
+  }
 
   setEnabled(enabled: boolean): void {
     if (this.disposed) return;
@@ -71,7 +80,7 @@ export class AmbientAudio {
 
     if (this.ctx) {
       this.enabled = true;
-      if (this.ctx.state === 'suspended') void this.ctx.resume().catch(() => {});
+      this.onVisibilityChange();
       return;
     }
 
@@ -84,10 +93,13 @@ export class AmbientAudio {
       this.enabled = true;
 
       this.buildGraph(ctx);
-      if (ctx.state === 'suspended') void ctx.resume().catch(() => {});
       this.applyTimeOfDayMix(true);
-      this.scheduleNextBird();
-      this.scheduleNextChime();
+      ctx.onstatechange = () => {
+        if (ctx !== this.ctx || !this.enabled || this.disposed) return;
+        if (ctx.state !== 'running') this.clearTimers();
+        if (ctx.state !== 'closed') this.onVisibilityChange();
+      };
+      this.onVisibilityChange();
     } catch {
       this.teardownGraph(0);
       this.enabled = false;
@@ -106,16 +118,22 @@ export class AmbientAudio {
 
   /** 手动敲一声翠亨钟（仅在声音开启时发声） */
   playChime(): void {
-    if (!this.ctx || !this.enabled || this.disposed) return;
-    if (this.ctx.state === 'suspended') void this.ctx.resume().catch(() => {});
-    this.triggerBell(0.85);
+    const ctx = this.ctx;
+    if (!ctx || !this.enabled || this.disposed || isDocumentHidden()) return;
+    if (ctx.state === 'running') {
+      this.triggerBell(0.85);
+      return;
+    }
+    void ctx.resume().then(() => {
+      if (this.canPlay(ctx)) this.triggerBell(0.85);
+    }).catch(() => {});
   }
 
   playFootstep(sprint: boolean): void {
     const ctx = this.ctx;
     const filter = this.footstepFilter;
     const gain = this.footstepGain?.gain;
-    if (!this.enabled || ctx?.state !== 'running' || !filter || !gain) return;
+    if (!ctx || !this.canPlay(ctx) || !filter || !gain) return;
 
     const now = ctx.currentTime;
     filter.frequency.setValueAtTime((sprint ? 830 : 660) + Math.random() * 120, now);
@@ -125,6 +143,39 @@ export class AmbientAudio {
     gain.exponentialRampToValueAtTime(0.0001, now + 0.095);
     gain.setValueAtTime(0, now + 0.10);
   }
+
+  private canPlay(ctx: AudioContext): boolean {
+    return this.ctx === ctx && this.enabled && !this.disposed &&
+      ctx.state === 'running' && !isDocumentHidden();
+  }
+
+  private readonly resumeOnGesture = (): void => {
+    const ctx = this.ctx;
+    if (!ctx || !this.enabled || this.disposed || isDocumentHidden()) return;
+    const state = ctx.state as string;
+    if (state === 'suspended' || state === 'interrupted') {
+      void ctx.resume().catch(() => {});
+    }
+  };
+
+  private readonly onVisibilityChange = (): void => {
+    if (isDocumentHidden()) {
+      this.clearTimers();
+      this.flushPendingClose();
+      const ctx = this.ctx;
+      if (ctx?.state === 'running') void ctx.suspend().catch(() => {});
+      return;
+    }
+
+    const ctx = this.ctx;
+    if (!ctx) return;
+    if (!this.canPlay(ctx)) {
+      this.resumeOnGesture();
+      return;
+    }
+    if (this.birdTimer === null) this.scheduleNextBird();
+    if (this.chimeTimer === null) this.scheduleNextChime();
+  };
 
   // ---------------------------------------------------------------- 图构建
 
@@ -334,7 +385,7 @@ export class AmbientAudio {
   }
 
   /** 一次性声源：在自然结束时自动断开自身及下游专属节点 */
-  private trackOneShot(source: AudioScheduledSourceNode, extraNodes: AudioNode[]): void {
+  private trackOneShot(source: AudioScheduledSourceNode, extraNodes: AudioNode[], onEnded?: () => void): void {
     this.activeSources.add(source);
     this.managedNodes.add(source);
     for (const node of extraNodes) this.managedNodes.add(node);
@@ -349,6 +400,7 @@ export class AmbientAudio {
         }
         this.managedNodes.delete(node);
       }
+      onEnded?.();
     };
   }
 
@@ -384,7 +436,7 @@ export class AmbientAudio {
     const delayMs = 2600 + Math.random() * 5400;
     this.birdTimer = window.setTimeout(() => {
       this.birdTimer = null;
-      if (!this.enabled || !this.ctx || this.disposed) return;
+      if (!this.ctx || !this.canPlay(this.ctx)) return;
       if (this.timeOfDay !== 'night') this.triggerBirdCluster();
       this.scheduleNextBird();
     }, delayMs);
@@ -440,7 +492,7 @@ export class AmbientAudio {
     const delayMs = 25000 + Math.random() * 15000;
     this.chimeTimer = window.setTimeout(() => {
       this.chimeTimer = null;
-      if (!this.enabled || !this.ctx || this.disposed) return;
+      if (!this.ctx || !this.canPlay(this.ctx)) return;
       this.triggerBell(0.7 + Math.random() * 0.25);
       this.scheduleNextChime();
     }, delayMs);
@@ -449,7 +501,7 @@ export class AmbientAudio {
   private triggerBell(strength: number): void {
     const ctx = this.ctx;
     const master = this.masterGain;
-    if (!ctx || !master) return;
+    if (!ctx || !master || !this.canPlay(ctx)) return;
 
     const now = ctx.currentTime + 0.02;
     const bellBus = ctx.createGain();
@@ -467,7 +519,11 @@ export class AmbientAudio {
     this.managedNodes.add(bellBus);
     for (const node of extraBusNodes) this.managedNodes.add(node);
 
-    const releaseBus = () => {
+    // 使用音频时钟结束回调，暂停页面时钟不会提前断开仍在衰减的钟声。
+    let remainingVoices = BELL_PARTIALS.length + 1;
+    const finishVoice = () => {
+      remainingVoices -= 1;
+      if (remainingVoices > 0) return;
       for (const node of [bellBus, ...extraBusNodes]) {
         try {
           node.disconnect();
@@ -478,7 +534,6 @@ export class AmbientAudio {
       }
     };
 
-    let maxEndTime = now;
     const detuneSeed = (Math.random() - 0.5) * 4;
 
     for (const partial of BELL_PARTIALS) {
@@ -495,11 +550,9 @@ export class AmbientAudio {
 
       osc.connect(gain);
       gain.connect(bellBus);
-      this.trackOneShot(osc, [gain]);
+      this.trackOneShot(osc, [gain], finishVoice);
       osc.start(now);
-      const stopAt = now + partial.decay + 0.05;
-      osc.stop(stopAt);
-      maxEndTime = Math.max(maxEndTime, stopAt);
+      osc.stop(now + partial.decay + 0.05);
     }
 
     // 敲钟木槌击打的短促瞬态
@@ -513,17 +566,9 @@ export class AmbientAudio {
     strikeGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.09);
     strikeOsc.connect(strikeGain);
     strikeGain.connect(bellBus);
-    this.trackOneShot(strikeOsc, [strikeGain]);
+    this.trackOneShot(strikeOsc, [strikeGain], finishVoice);
     strikeOsc.start(now);
     strikeOsc.stop(now + 0.12);
-
-    // 最长泛音衰减结束后释放钟总线与回声发送
-    const cleanupDelayMs = Math.max(100, (maxEndTime - ctx.currentTime) * 1000 + 200);
-    const timerId = window.setTimeout(() => {
-      this.nodeCleanupTimers.delete(timerId);
-      releaseBus();
-    }, cleanupDelayMs);
-    this.nodeCleanupTimers.add(timerId);
   }
 
   // ---------------------------------------------------------------- 释放
@@ -537,8 +582,6 @@ export class AmbientAudio {
       window.clearTimeout(this.chimeTimer);
       this.chimeTimer = null;
     }
-    for (const timerId of this.nodeCleanupTimers) window.clearTimeout(timerId);
-    this.nodeCleanupTimers.clear();
   }
 
   private disconnectAllNow(ctx: AudioContext): void {
@@ -584,9 +627,10 @@ export class AmbientAudio {
 
     if (!ctx) return;
 
+    ctx.onstatechange = null;
     this.flushPendingClose();
 
-    if (fadeSeconds > 0 && master) {
+    if (fadeSeconds > 0 && master && ctx.state === 'running' && !isDocumentHidden()) {
       try {
         const now = ctx.currentTime;
         master.gain.cancelScheduledValues(now);
@@ -622,6 +666,9 @@ export class AmbientAudio {
     if (this.disposed) return;
     this.disposed = true;
     this.enabled = false;
+    globalThis.document?.removeEventListener('visibilitychange', this.onVisibilityChange);
+    globalThis.document?.removeEventListener('pointerup', this.resumeOnGesture);
+    globalThis.document?.removeEventListener('keydown', this.resumeOnGesture);
     this.teardownGraph(0);
     this.flushPendingClose();
   }

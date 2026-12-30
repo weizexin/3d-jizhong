@@ -6,6 +6,7 @@ import type {
   World,
 } from '@dimforge/rapier3d-compat';
 import * as THREE from 'three';
+import { PLAYER_CAPSULE_HALF_HEIGHT, PLAYER_CAPSULE_RADIUS } from './playerCapsule';
 
 export interface SafeGround {
   x: number;
@@ -17,12 +18,6 @@ export interface PlayerBody {
   body: RigidBody;
   collider: Collider;
 }
-
-/** 角色胶囊参数：总高 1.7 m，配合 1.65 m 眼高 */
-export const PLAYER_CAPSULE_RADIUS = 0.3;
-export const PLAYER_CAPSULE_HALF_HEIGHT = 0.55;
-/** 胶囊中心到脚底的距离 */
-export const PLAYER_CENTER_TO_FEET = PLAYER_CAPSULE_HALF_HEIGHT + PLAYER_CAPSULE_RADIUS;
 
 /**
  * 物理世界：只把 colliders/campus_collider.glb 的网格提取为静态 Trimesh，

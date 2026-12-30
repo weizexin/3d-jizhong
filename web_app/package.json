@@ -12,7 +12,8 @@
     "optimize-assets": "node scripts/optimize-web-assets.mjs",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "verify:release": "node scripts/verify-campus-release.mjs"
   },
   "dependencies": {
     "@dimforge/rapier3d-compat": "^0.19.3",

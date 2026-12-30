@@ -1,4 +1,5 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { CampusRecovery } from './components/ErrorBoundary';
 import { FloatingLabels } from './components/FloatingLabels';
 import { LandmarkCard } from './components/LandmarkCard';
 import { LandmarkSidebar } from './components/LandmarkSidebar';
@@ -14,11 +15,13 @@ import { useAppStore } from './store/useAppStore';
 
 export default function App() {
   const containerRef = useRef<HTMLDivElement | null>(null);
+  const [contextLost, setContextLost] = useState(false);
   const phase = useAppStore((state) => state.phase);
   const toast = useAppStore((state) => state.toast);
   const engine = useAppStore((state) => state.engine);
   const audioEnabled = useAppStore((state) => state.audioEnabled);
   const selectedLandmark = useAppStore((state) => state.selectedLandmark);
+  const [walkStatus, setWalkStatus] = useState<'loading' | 'error' | null>(null);
 
   useEffect(() => {
     const container = containerRef.current;
@@ -41,6 +44,7 @@ export default function App() {
       onError: (message) => {
         useAppStore.getState().setError(message);
       },
+      onContextLost: setContextLost,
       onZoneStatus: (zone, status) => {
         useAppStore.getState().setZoneStatus(zone, status);
       },
@@ -53,6 +57,7 @@ export default function App() {
       onTourStep: (index, name) => {
         useAppStore.getState().setTourStep(index, name);
       },
+      onWalkStatus: setWalkStatus,
     });
 
     const store = useAppStore.getState();
@@ -77,7 +82,7 @@ export default function App() {
   }, [engine, selectedLandmark]);
 
   useEffect(() => {
-    if (phase !== 'ready' || engine?.isMobile) return;
+    if (phase !== 'ready' || engine?.isMobile || contextLost) return;
 
     const handleShortcut = (event: KeyboardEvent) => {
       if (event.repeat || event.isComposing || event.defaultPrevented ||
@@ -106,7 +111,7 @@ export default function App() {
 
     window.addEventListener('keydown', handleShortcut);
     return () => window.removeEventListener('keydown', handleShortcut);
-  }, [engine, phase]);
+  }, [engine, phase, contextLost]);
 
   useEffect(() => {
     if (!toast) return;
@@ -127,14 +132,18 @@ export default function App() {
           <LandmarkSidebar />
           <LandmarkCard />
           <Minimap />
-          <MobileControls />
+          {!contextLost ? <MobileControls /> : null}
           <WalkHints />
-          <ModeSwitcher />
+          <ModeSwitcher walkStatus={walkStatus} />
           <PhotoFrameModal />
         </>
       ) : null}
 
       <LoadingScreen />
+
+      {contextLost ? (
+        <CampusRecovery title="校园画面暂时中断" description="正在等待图形环境恢复，也可以重新加载校园。" />
+      ) : null}
 
       {toast ? (
         <div role="status" className="atlas-surface pointer-events-none fixed left-1/2 top-24 z-50 -translate-x-1/2 rounded-lg px-4 py-2 text-sm">

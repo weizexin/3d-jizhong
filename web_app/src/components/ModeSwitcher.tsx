@@ -9,7 +9,7 @@ const MODES = [
   { key: 'tour', label: '巡游', shortcut: '3', icon: Play },
 ] satisfies { key: PlayerMode; label: string; shortcut: string; icon: typeof Compass }[];
 
-export function ModeSwitcher() {
+export function ModeSwitcher({ walkStatus }: { walkStatus: 'loading' | 'error' | null }) {
   const isMobile = useIsMobile();
   const mode = useAppStore((state) => state.mode);
   const setMode = useAppStore((state) => state.setMode);
@@ -36,6 +36,11 @@ export function ModeSwitcher() {
           </button>
         </div>
       </nav>
+      {walkStatus ? (
+        <p className="atlas-surface atlas-tour-step" role="status">
+          {walkStatus === 'loading' ? '正在准备步行…' : '步行加载失败，请再次尝试'}
+        </p>
+      ) : null}
       {mode === 'tour' && tourStep ? (
         <p className="atlas-surface atlas-tour-step" aria-live="polite">第 {tourStep.index + 1} 站 <strong>{tourStep.name}</strong></p>
       ) : null}

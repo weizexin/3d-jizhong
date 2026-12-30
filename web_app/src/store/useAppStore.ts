@@ -121,11 +121,11 @@ export const useAppStore = create<AppState>((set, get) => ({
   setLandmarks: (landmarks, bounds) => set({ landmarks, worldBounds: bounds }),
 
   setMode: (mode) => {
-    set({ mode, tourStep: mode === 'tour' ? get().tourStep : null });
     get().engine?.setMode(mode);
   },
 
-  applyModeFromEngine: (mode) => set({ mode }),
+  applyModeFromEngine: (mode) =>
+    set((state) => ({ mode, tourStep: mode === 'tour' ? state.tourStep : null })),
 
   setTimeOfDay: (key) => {
     set({ timeOfDay: key });

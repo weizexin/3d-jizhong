@@ -20,7 +20,7 @@ import { AtmosphereParticles } from './AtmosphereParticles';
 import { LandmarkBeacon } from './LandmarkBeacon';
 import { NightAccents } from './NightAccents';
 import { CampusPaletteMaterial, isPaletteMesh } from './PaletteMaterial';
-import { PhysicsWorld } from './PhysicsWorld';
+import type { PhysicsWorld } from './PhysicsWorld';
 import { PlayerController, type VirtualAction } from './PlayerController';
 import { SkyDome } from './SkyDome';
 import { WaterSurface } from './WaterSurface';
@@ -40,11 +40,13 @@ export interface WorldEngineCallbacks {
   onProgress?: (progress: number, label: string, loadedBytes?: number, totalBytes?: number) => void;
   onReady?: () => void;
   onError?: (message: string) => void;
+  onContextLost?: (lost: boolean) => void;
   onLandmarkSelect?: (landmark: Landmark) => void;
   onZoneStatus?: (zone: ZoneId, status: ZoneStatus) => void;
   onFps?: (fps: number) => void;
   onModeChange?: (mode: PlayerMode) => void;
   onTourStep?: (index: number, name: string) => void;
+  onWalkStatus?: (status: 'loading' | 'error' | null) => void;
 }
 
 export const ZONE_ASSETS: Record<ZoneId, string> = {
@@ -149,6 +151,11 @@ export class WorldEngine {
   private readonly assetRequests = new AbortController();
 
   private physics: PhysicsWorld | null = null;
+  private physicsAssets: NonNullable<CampusTileManifest['startup']>['colliders'];
+  private deferredPhysics = false;
+  private physicsTask: Promise<void> | null = null;
+  private walkRequest: ((player: PlayerController) => void) | null = null;
+  private physicsWarmupTimer: number | null = null;
   private player: PlayerController | null = null;
   private walkSpeedMultiplier = 1;
   private data: LandmarksData | null = null;
@@ -182,6 +189,7 @@ export class WorldEngine {
   private tapStart: { id: number; x: number; y: number; time: number } | null = null;
 
   private rafId = 0;
+  private contextLost = false;
   private lastTime = 0;
   private elapsed = 0;
   private disposed = false;
@@ -306,8 +314,10 @@ export class WorldEngine {
   }
 
   private async createPhysics(): Promise<PhysicsWorld> {
-    if (this.physics) return this.physics;
-    const world = await this.withRetry('初始化物理引擎', () => PhysicsWorld.create());
+    const world = await this.withRetry('初始化物理引擎', async () => {
+      const { PhysicsWorld } = await import('./PhysicsWorld');
+      return PhysicsWorld.create();
+    });
     if (this.assetRequests.signal.aborted) {
       world.dispose();
       throw new Error('物理初始化已取消');
@@ -318,12 +328,17 @@ export class WorldEngine {
 
   private async decodeColliders(baseBytes: ArrayBuffer, academyBytes: ArrayBuffer): Promise<THREE.Object3D> {
     const base = await this.decodeModel(COLLIDER_ASSET, baseBytes);
-    const academy = await this.decodeModel(ACADEMIES_COLLIDER_ASSET, academyBytes);
-    replaceLegacyAcademies(base, academy);
-    return base;
+    try {
+      const academy = await this.decodeModel(ACADEMIES_COLLIDER_ASSET, academyBytes);
+      replaceLegacyAcademies(base, academy);
+      return base;
+    } catch (error) {
+      this.disposeMeshes(base);
+      throw error;
+    }
   }
 
-  private startCampus(data: LandmarksData, physics: PhysicsWorld, label: string): void {
+  private startCampus(data: LandmarksData, physics: PhysicsWorld | null, label: string): void {
     this.data = data;
     this.nightAccents?.applyCampusScale(data.horizontal_scale ?? 1);
     for (const { id } of data.landmarks) {
@@ -370,7 +385,7 @@ export class WorldEngine {
     const macroUrl = resolveAssetUrl(`assets/${manifest.macroShell.url}`);
     const paletteUrl = resolveAssetUrl(`assets/${manifest.palette.url}`);
     const startup = import.meta.env.PROD ? manifest.startup : undefined;
-    this.callbacks.onProgress?.(0.05, '正在下载全校全景与碰撞模型…');
+    this.callbacks.onProgress?.(0.05, '正在下载全校全景…');
     const visual = Promise.all([
       this.downloadModel(paletteUrl).then((bytes) => JSON.parse(new TextDecoder().decode(bytes)) as PaletteData),
       this.downloadModel(macroUrl, (received, total) => {
@@ -381,27 +396,86 @@ export class WorldEngine {
       console.warn('[WorldEngine] 全景加载失败，切换到原始分区模型', error);
       return null;
     });
-    const [assets, data, physics, collider, academyCollider] = await Promise.all([
+    const [assets, data] = await Promise.all([
       visual,
       this.withRetry('读取地标清单', () => this.loadLandmarks(startup?.landmarks?.url)),
-      this.createPhysics(),
-      this.downloadStartupCollider(COLLIDER_ASSET, startup?.colliders?.campus?.url),
-      this.downloadStartupCollider(ACADEMIES_COLLIDER_ASSET, startup?.colliders?.academies?.url),
     ]);
     this.ensureActive();
     if (!assets) return false;
-    this.callbacks.onProgress?.(0.9, '正在构建物理碰撞体…');
-    const colliderRoot = await this.decodeColliders(collider, academyCollider);
-    physics.addStaticTrimeshes(colliderRoot);
-    this.disposeMeshes(colliderRoot);
-
     const [palette, campus] = assets;
     this.palette = new CampusPaletteMaterial(palette);
     const zones = new Map(manifest.tiles.map(({ id, zone }) => [id, zone]));
     this.adoptZone(campus, undefined, { tiled: true, shellZones: zones });
-    this.startCampus(data, physics, '校园全景已就绪');
+    this.physicsAssets = startup?.colliders;
+    this.deferredPhysics = true;
+    this.startCampus(data, null, '校园全景已就绪');
     void this.streamTiles(manifest.tiles);
     return true;
+  }
+
+  private beginWalkPreparation(): void {
+    if (this.physicsTask || this.physics || this.disposed) return;
+    if (this.physicsWarmupTimer !== null) {
+      window.clearTimeout(this.physicsWarmupTimer);
+      this.physicsWarmupTimer = null;
+    }
+    this.physicsTask = this.prepareWalkPhysics()
+      .then(() => {
+        const request = this.walkRequest;
+        this.walkRequest = null;
+        if (request && this.player && !this.disposed) {
+          this.callbacks.onWalkStatus?.(null);
+          request(this.player);
+        }
+      })
+      .catch((error: unknown) => {
+        if (this.disposed) return;
+        const hadRequest = this.walkRequest !== null;
+        this.walkRequest = null;
+        console.warn('[WorldEngine] 步行碰撞加载失败', error);
+        if (hadRequest) this.callbacks.onWalkStatus?.('error');
+      })
+      .finally(() => {
+        this.physicsTask = null;
+      });
+  }
+
+  private async prepareWalkPhysics(): Promise<void> {
+    const [base, academies] = await Promise.all([
+      this.downloadStartupCollider(COLLIDER_ASSET, this.physicsAssets?.campus?.url),
+      this.downloadStartupCollider(ACADEMIES_COLLIDER_ASSET, this.physicsAssets?.academies?.url),
+    ]);
+    const root = await this.decodeColliders(base, academies);
+    try {
+      const physics = await this.createPhysics();
+      try {
+        physics.addStaticTrimeshes(root);
+        this.player?.attachPhysics(physics);
+      } catch (error) {
+        physics.dispose();
+        this.physics = null;
+        throw error;
+      }
+    } finally {
+      this.disposeMeshes(root);
+    }
+  }
+
+  private runWalkAction(action: (player: PlayerController) => void): void {
+    if (!this.player || this.disposed) return;
+    if (this.physics) {
+      this.callbacks.onWalkStatus?.(null);
+      action(this.player);
+      return;
+    }
+    this.walkRequest = action;
+    this.callbacks.onWalkStatus?.('loading');
+    this.beginWalkPreparation();
+  }
+
+  private cancelWalkAction(): void {
+    this.walkRequest = null;
+    this.callbacks.onWalkStatus?.(null);
   }
 
   private async streamTiles(tiles: CampusTile[]): Promise<void> {
@@ -492,6 +566,10 @@ export class WorldEngine {
     canvas.addEventListener('pointercancel', this.cancelTap);
     canvas.addEventListener('pointerleave', this.cancelTap);
     canvas.addEventListener('lostpointercapture', this.cancelTap);
+    canvas.addEventListener('webglcontextlost', this.handleContextLost);
+    canvas.addEventListener('webglcontextrestored', this.handleContextRestored);
+    document.addEventListener('visibilitychange', this.handleVisibilityChange);
+    window.addEventListener('blur', this.clearTap);
   }
 
   private setupScene(): void {
@@ -830,7 +908,8 @@ export class WorldEngine {
 
   private readonly handleTapStart = (event: PointerEvent): void => {
     this.tapStart = null;
-    if (!this.ready || !this.callbacks.onLandmarkSelect || !event.isPrimary || event.button !== 0) return;
+    if (!this.ready || this.contextLost || document.hidden || !this.callbacks.onLandmarkSelect ||
+        !event.isPrimary || event.button !== 0) return;
     this.tapStart = { id: event.pointerId, x: event.clientX, y: event.clientY, time: event.timeStamp };
   };
 
@@ -846,12 +925,17 @@ export class WorldEngine {
     if (this.tapStart?.id === event.pointerId) this.tapStart = null;
   };
 
+  private readonly clearTap = (): void => {
+    this.tapStart = null;
+  };
+
   private readonly handleTapEnd = (event: PointerEvent): void => {
     const start = this.tapStart;
     if (!start || start.id !== event.pointerId) return;
     this.tapStart = null;
     if (event.button !== 0 || event.timeStamp - start.time >= TAP_DURATION ||
-        Math.hypot(event.clientX - start.x, event.clientY - start.y) >= TAP_DISTANCE) return;
+        Math.hypot(event.clientX - start.x, event.clientY - start.y) >= TAP_DISTANCE ||
+        this.player?.isLookingWithPointer(event.pointerId)) return;
 
     const landmark = this.pickLandmark(event.clientX, event.clientY);
     if (landmark) this.callbacks.onLandmarkSelect?.(landmark);
@@ -1022,13 +1106,54 @@ export class WorldEngine {
   }
 
   private startLoop(): void {
-    this.lastTime = performance.now();
     this.labelViewport = this.renderer.domElement.getBoundingClientRect();
     this.resizeObserver = new ResizeObserver(() => this.handleResize());
     this.resizeObserver.observe(this.container);
     window.addEventListener('resize', this.handleResize);
+    this.player?.setInputSuspended(this.contextLost);
+    this.resumeLoop();
+  }
+
+  private resumeLoop(): void {
+    if (!this.ready || this.disposed || this.contextLost || document.hidden || this.rafId) return;
+    this.lastTime = performance.now();
+    this.fpsFrames = 0;
+    this.fpsTime = 0;
+    this.lowFpsStreak = 0;
+    this.highFpsStreak = 0;
+    this.needsDraw = true;
     this.rafId = requestAnimationFrame(this.loop);
   }
+
+  private pauseLoop(): void {
+    cancelAnimationFrame(this.rafId);
+    this.rafId = 0;
+    this.clearTap();
+  }
+
+  private readonly handleVisibilityChange = (): void => {
+    if (document.hidden) this.pauseLoop();
+    else this.resumeLoop();
+  };
+
+  private readonly handleContextLost = (event: Event): void => {
+    event.preventDefault();
+    if (this.disposed) return;
+    this.contextLost = true;
+    this.pauseLoop();
+    this.player?.setInputSuspended(true);
+    this.callbacks.onContextLost?.(true);
+  };
+
+  private readonly handleContextRestored = (): void => {
+    if (this.disposed) return;
+    this.contextLost = false;
+    this.player?.setInputSuspended(false);
+    this.handleResize();
+    this.requestShadowUpdate(true);
+    this.resumeLoop();
+    this.callbacks.onContextLost?.(false);
+  };
 
   private readonly handleResize = (): void => {
     if (this.disposed) return;
@@ -1044,7 +1169,10 @@ export class WorldEngine {
   };
 
   private readonly loop = (): void => {
-    if (this.disposed) return;
+    if (this.disposed || this.contextLost || document.hidden) {
+      this.rafId = 0;
+      return;
+    }
     this.rafId = requestAnimationFrame(this.loop);
 
     if (!this.firstFrame) this.mountTiles();
@@ -1057,10 +1185,12 @@ export class WorldEngine {
     const transitioning = this.envT < 1;
     this.updateEnvironment(dt);
 
-    if (this.player && this.physics) {
+    if (this.player) {
       this.player.update(dt);
-      this.physics.step(dt);
-      this.player.syncCamera();
+      if (this.player.getMode() === 'walk') {
+        this.physics?.step(dt);
+        this.player.syncCamera();
+      }
     }
 
     // 下载、解码和合批期间，静止机位复用上一帧。转动或行走时即时重绘。
@@ -1117,6 +1247,12 @@ export class WorldEngine {
     this.renderer.render(this.scene, this.camera);
     if (this.firstFrame) {
       this.firstFrame = false;
+      if (this.deferredPhysics && !this.physicsTask && !this.physics) {
+        this.physicsWarmupTimer = window.setTimeout(() => {
+          this.physicsWarmupTimer = null;
+          if (!document.hidden) this.beginWalkPreparation();
+        }, 450);
+      }
       performance.mark('campus:first-frame');
     }
     if (this.fullDetailFrame) {
@@ -1160,6 +1296,11 @@ export class WorldEngine {
   }
 
   setMode(mode: PlayerMode): void {
+    if (mode === 'walk') {
+      this.runWalkAction((player) => player.setMode(mode));
+      return;
+    }
+    this.cancelWalkAction();
     this.player?.setMode(mode);
   }
 
@@ -1199,11 +1340,16 @@ export class WorldEngine {
   }
 
   walkToLandmark(landmark: Landmark): void {
-    this.player?.walkToLandmark(landmark);
+    this.runWalkAction((player) => player.walkToLandmark(landmark));
   }
 
   resetToGate(): void {
-    this.player?.resetToGate();
+    this.cancelWalkAction();
+    if (this.player?.getMode() === 'tour') {
+      this.runWalkAction((player) => player.resetToGate());
+    } else {
+      this.player?.resetToGate();
+    }
   }
 
   setVirtualInput(action: VirtualAction, active: boolean): void {
@@ -1294,18 +1440,23 @@ export class WorldEngine {
     this.disposed = true;
     this.assetRequests.abort();
     this.ready = false;
-    cancelAnimationFrame(this.rafId);
+    this.walkRequest = null;
+    if (this.physicsWarmupTimer !== null) window.clearTimeout(this.physicsWarmupTimer);
+    this.pauseLoop();
     window.removeEventListener('resize', this.handleResize);
+    window.removeEventListener('blur', this.clearTap);
+    document.removeEventListener('visibilitychange', this.handleVisibilityChange);
     this.resizeObserver?.disconnect();
 
-    const canvas = this.renderer.domElement;
-    canvas.removeEventListener('pointerdown', this.handleTapStart);
-    canvas.removeEventListener('pointermove', this.handleTapMove);
-    canvas.removeEventListener('pointerup', this.handleTapEnd);
-    canvas.removeEventListener('pointercancel', this.cancelTap);
-    canvas.removeEventListener('pointerleave', this.cancelTap);
-    canvas.removeEventListener('lostpointercapture', this.cancelTap);
-    this.tapStart = null;
+    const canvas = this.renderer?.domElement;
+    canvas?.removeEventListener('pointerdown', this.handleTapStart);
+    canvas?.removeEventListener('pointermove', this.handleTapMove);
+    canvas?.removeEventListener('pointerup', this.handleTapEnd);
+    canvas?.removeEventListener('pointercancel', this.cancelTap);
+    canvas?.removeEventListener('pointerleave', this.cancelTap);
+    canvas?.removeEventListener('lostpointercapture', this.cancelTap);
+    canvas?.removeEventListener('webglcontextlost', this.handleContextLost);
+    canvas?.removeEventListener('webglcontextrestored', this.handleContextRestored);
     this.pickableMeshes.clear();
     this.shellTiles.clear();
     for (const { group, done } of this.pendingTiles.splice(0)) {
@@ -1315,7 +1466,7 @@ export class WorldEngine {
 
     this.player?.dispose();
     this.physics?.dispose();
-    this.sky.dispose();
+    this.sky?.dispose();
     this.ambientAudio?.dispose();
     this.ambientAudio = null;
     this.particles?.dispose();
@@ -1325,13 +1476,13 @@ export class WorldEngine {
     this.landmarkBeacon?.dispose();
     this.landmarkBeacon = null;
     this.water.dispose();
-    this.sun.dispose();
-    this.dracoLoader.dispose();
+    this.sun?.dispose();
+    this.dracoLoader?.dispose();
 
     this.disposeMeshes(this.scene);
     this.palette?.dispose();
-    this.renderer.dispose();
-    canvas.remove();
+    this.renderer?.dispose();
+    canvas?.remove();
   }
 
   private disposeMeshes(root: THREE.Object3D): void {

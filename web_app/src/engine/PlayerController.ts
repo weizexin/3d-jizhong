@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import type { Landmark, LandmarksData, PlayerMode, Pose2D, TourKeyframe } from '../types';
 import { detectMobile } from '../hooks/useIsMobile';
-import { PhysicsWorld, PLAYER_CENTER_TO_FEET } from './PhysicsWorld';
+import type { PhysicsWorld } from './PhysicsWorld';
+import { PLAYER_CENTER_TO_FEET } from './playerCapsule';
 
 export type VirtualAction = 'forward' | 'back' | 'left' | 'right' | 'run' | 'jump';
 
@@ -24,6 +25,7 @@ const TOUR_BLEND_SECONDS = 1.8;
 const TOUR_HOLD_SECONDS = 3.5;
 const LOOK_SENSITIVITY = 0.0032;
 const TOUCH_LOOK_SENSITIVITY = 0.0042;
+const LOOK_DRAG_DISTANCE = 4;
 
 const MOVEMENT_CODES = new Set([
   'KeyW',
@@ -76,14 +78,14 @@ interface WalkPose {
 export class PlayerController {
   private readonly camera: THREE.PerspectiveCamera;
   private readonly domElement: HTMLElement;
-  private readonly physics: PhysicsWorld;
+  private physics: PhysicsWorld | null = null;
   private readonly data: LandmarksData;
   private readonly callbacks: PlayerControllerCallbacks;
 
   private readonly controls: OrbitControls;
-  private readonly controller: ReturnType<PhysicsWorld['createCharacterController']>;
-  private readonly body: ReturnType<PhysicsWorld['createPlayerBody']>['body'];
-  private readonly collider: ReturnType<PhysicsWorld['createPlayerBody']>['collider'];
+  private walking: (ReturnType<PhysicsWorld['createPlayerBody']> & {
+    controller: ReturnType<PhysicsWorld['createCharacterController']>;
+  }) | null = null;
 
   private mode: PlayerMode = 'orbit';
   private walkSpeedMultiplier = 1;
@@ -115,8 +117,10 @@ export class PlayerController {
 
   private dragging = false;
   private lookPointerId: number | null = null;
+  private lookTravel = 0;
   private lastPointerX = 0;
   private lastPointerY = 0;
+  private inputSuspended = false;
 
   private orbitTween: OrbitTween | null = null;
   private tour: TourState = {
@@ -137,13 +141,12 @@ export class PlayerController {
   constructor(
     camera: THREE.PerspectiveCamera,
     domElement: HTMLElement,
-    physics: PhysicsWorld,
+    physics: PhysicsWorld | null,
     data: LandmarksData,
     callbacks: PlayerControllerCallbacks = {},
   ) {
     this.camera = camera;
     this.domElement = domElement;
-    this.physics = physics;
     this.data = data;
     this.callbacks = callbacks;
 
@@ -174,15 +177,6 @@ export class PlayerController {
       this.controls.panSpeed = 0.9;
     }
 
-    this.controller = physics.createCharacterController();
-    const player = physics.createPlayerBody(
-      data.spawn_point.position[0],
-      data.spawn_point.position[1],
-      data.spawn_point.position[2],
-    );
-    this.body = player.body;
-    this.collider = player.collider;
-
     this.keyframes = [...data.tour_keyframes].sort((a, b) => a.time - b.time);
     this.tourDuration = this.keyframes.length > 0 ? this.keyframes[this.keyframes.length - 1].time : 0;
     this.positionCurve = new THREE.CatmullRomCurve3(
@@ -196,8 +190,17 @@ export class PlayerController {
       'centripetal',
     );
 
-    this.respawn(false);
+    if (physics) this.attachPhysics(physics);
     this.bindEvents();
+  }
+
+  attachPhysics(physics: PhysicsWorld): void {
+    if (this.physics) return;
+    const [x, y, z] = this.data.spawn_point.position;
+    const controller = physics.createCharacterController();
+    this.walking = { ...physics.createPlayerBody(x, y, z), controller };
+    this.physics = physics;
+    this.respawn(false);
   }
 
   // ---------------------------------------------------------------- 公共 API
@@ -206,12 +209,22 @@ export class PlayerController {
     return this.mode;
   }
 
+  isLookingWithPointer(pointerId: number): boolean {
+    return this.lookPointerId === pointerId && this.lookTravel >= LOOK_DRAG_DISTANCE;
+  }
+
+  setInputSuspended(suspended: boolean): void {
+    this.inputSuspended = suspended;
+    this.controls.enabled = !suspended && this.mode === 'orbit';
+    if (suspended) this.onBlur();
+  }
+
   setWalkSpeedMultiplier(multiplier: number): void {
     this.walkSpeedMultiplier = multiplier;
   }
 
   setMode(mode: PlayerMode): void {
-    if (mode === this.mode) return;
+    if (mode === this.mode || (mode === 'walk' && !this.walking)) return;
     const previous = this.mode;
     if (previous === 'walk') {
       this.camera.position.y -= this.bobOffset;
@@ -220,9 +233,7 @@ export class PlayerController {
     }
     this.mode = mode;
     this.orbitTween = null;
-    this.dragging = false;
-    this.lookPointerId = null;
-    this.jumpQueued = false;
+    this.onBlur();
 
     if (mode === 'orbit') {
       this.enterOrbit(previous);
@@ -260,6 +271,7 @@ export class PlayerController {
 
   /** 切换到步行模式并传送到地标附近 */
   walkToLandmark(landmark: Landmark): void {
+    if (!this.walking) return;
     if (this.mode !== 'walk') {
       this.setMode('walk');
     }
@@ -289,7 +301,7 @@ export class PlayerController {
 
   /** 触控屏虚拟按键（旧版方向键兼容） */
   setVirtualInput(action: VirtualAction, active: boolean): void {
-    this.virtualInput[action] = active;
+    this.virtualInput[action] = active && !this.inputSuspended && !document.hidden;
   }
 
   /**
@@ -299,6 +311,7 @@ export class PlayerController {
    * @param sprint 推到外圈（magnitude > 0.82）自动疾跑
    */
   setVirtualMove(x: number, y: number, sprint: boolean): void {
+    if ((x !== 0 || y !== 0) && (this.inputSuspended || document.hidden)) return;
     this.virtualMove.x = clamp(x, -1, 1);
     this.virtualMove.y = clamp(y, -1, 1);
     this.virtualMove.sprint = sprint;
@@ -310,7 +323,7 @@ export class PlayerController {
 
   /** 触控跳跃键：排队一次跳跃，着地后立即起跳 */
   triggerJump(): void {
-    this.jumpQueued = true;
+    if (!this.inputSuspended && !document.hidden) this.jumpQueued = true;
   }
 
   /** 视角回正：恢复面向中轴牌坊的初始朝向（不改变站立位置） */
@@ -348,8 +361,8 @@ export class PlayerController {
 
   /** 物理步进之后同步相机（步行模式相机跟随胶囊体） */
   syncCamera(): void {
-    if (this.mode !== 'walk') return;
-    const translation = this.body.translation();
+    if (this.mode !== 'walk' || !this.walking) return;
+    const translation = this.walking.body.translation();
     this.playerPos.set(translation.x, translation.y - PLAYER_CENTER_TO_FEET, translation.z);
     this.camera.position.set(
       translation.x,
@@ -365,6 +378,7 @@ export class PlayerController {
   }
 
   dispose(): void {
+    this.onBlur();
     this.unbindEvents();
     this.controls.dispose();
   }
@@ -445,17 +459,19 @@ export class PlayerController {
     this.controls.target.y = clamp(this.controls.target.y, bounds.min[1], bounds.max[1] + 120);
 
     // 防止相机钻入地形
-    const ground = this.physics.raycastGroundY(
+    const ground = this.physics?.raycastGroundY(
       this.camera.position.x,
       this.camera.position.z,
       this.camera.position.y,
     );
-    if (ground !== null && this.camera.position.y < ground + 0.8) {
+    if (ground != null && this.camera.position.y < ground + 0.8) {
       this.camera.position.y = ground + 0.8;
     }
   }
 
   private updateWalk(dt: number): void {
+    if (!this.walking) return;
+    const { body, collider, controller } = this.walking;
     // 虚拟摇杆模拟量平滑加减速（帧率无关），与键盘输入自然叠加
     const smooth = 1 - Math.exp(-12 * dt);
     this.smoothMoveX += (this.virtualMove.x - this.smoothMoveX) * smooth;
@@ -503,24 +519,24 @@ export class PlayerController {
     }
 
     const desired = { x: vx * dt, y: this.velY * dt, z: vz * dt };
-    const playerHandle = this.collider.handle;
-    this.controller.computeColliderMovement(
-      this.collider,
+    const playerHandle = collider.handle;
+    controller.computeColliderMovement(
+      collider,
       desired,
       undefined,
       undefined,
       (collider) => collider.handle !== playerHandle,
     );
 
-    const movement = this.controller.computedMovement();
-    const translation = this.body.translation();
+    const movement = controller.computedMovement();
+    const translation = body.translation();
     const next = {
       x: translation.x + movement.x,
       y: translation.y + movement.y,
       z: translation.z + movement.z,
     };
-    this.body.setNextKinematicTranslation(next);
-    this.grounded = this.controller.computedGrounded();
+    body.setNextKinematicTranslation(next);
+    this.grounded = controller.computedGrounded();
     const moved = this.grounded && this.velY <= 0 && magnitude > 0.001
       ? (movement.x * vx + movement.z * vz) / Math.hypot(vx, vz)
       : 0;
@@ -618,10 +634,11 @@ export class PlayerController {
   // ---------------------------------------------------------------- 传送 / 出生
 
   private placePlayer(x: number, feetY: number, z: number): void {
+    if (!this.walking) return;
     const centerY = feetY + PLAYER_CENTER_TO_FEET + 0.03;
     const translation = { x, y: centerY, z };
-    this.body.setTranslation(translation, true);
-    this.body.setNextKinematicTranslation(translation);
+    this.walking.body.setTranslation(translation, true);
+    this.walking.body.setNextKinematicTranslation(translation);
     this.velY = 0;
     this.grounded = false;
     this.stepPhase = 0;
@@ -631,7 +648,7 @@ export class PlayerController {
 
   private respawn(notify: boolean): void {
     const spawn = this.data.spawn_point;
-    const ground = this.physics.findSafeGround(
+    const ground = this.physics?.findSafeGround(
       spawn.position[0],
       spawn.position[2],
       spawn.position[1] + 2,
@@ -650,7 +667,7 @@ export class PlayerController {
 
   private teleportNearLandmark(landmark: Landmark): void {
     const [cx, cy, cz] = landmark.walk_pos ?? landmark.camera_pos;
-    const ground = this.physics.findSafeGround(cx, cz, cy + 0.5);
+    const ground = this.physics?.findSafeGround(cx, cz, cy + 0.5);
     if (!ground) return;
 
     this.placePlayer(ground.x, ground.y, ground.z);
@@ -672,9 +689,14 @@ export class PlayerController {
 
   private interruptTour(): void {
     if (this.mode !== 'tour') return;
+    const physics = this.physics;
+    if (!physics) {
+      this.setMode('orbit');
+      return;
+    }
 
     const camera = this.camera.position;
-    const ground = this.physics.raycastGroundY(camera.x, camera.z, camera.y);
+    const ground = physics.raycastGroundY(camera.x, camera.z, camera.y);
     const heightAboveGround = ground === null ? Number.POSITIVE_INFINITY : camera.y - ground;
 
     this.camera.getWorldDirection(this.tmpDir);
@@ -684,7 +706,7 @@ export class PlayerController {
     if (ground !== null && heightAboveGround < 3.2) {
       // 贴近地面：直接接管为步行
       this.setMode('walk');
-      const safe = this.physics.findSafeGround(camera.x, camera.z, camera.y + 0.5);
+      const safe = physics.findSafeGround(camera.x, camera.z, camera.y + 0.5);
       if (safe) {
         this.placePlayer(safe.x, safe.y, safe.z);
         this.yaw = yaw;
@@ -705,8 +727,11 @@ export class PlayerController {
   }
 
   private readonly onKeyDown = (event: KeyboardEvent): void => {
-    const target = event.target as HTMLElement | null;
-    if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA')) return;
+    if (this.inputSuspended || document.hidden || event.isComposing || event.defaultPrevented ||
+        event.ctrlKey || event.altKey || event.metaKey) return;
+    const target = event.target;
+    if (target instanceof HTMLElement &&
+        (target.isContentEditable || target.closest('input, textarea, select, [role="textbox"]'))) return;
 
     if (MOVEMENT_CODES.has(event.code)) {
       if (this.mode === 'tour') {
@@ -720,17 +745,27 @@ export class PlayerController {
   };
 
   private readonly onKeyUp = (event: KeyboardEvent): void => {
+    if (event.code === 'MetaLeft' || event.code === 'MetaRight') this.keys.clear();
     this.keys.delete(event.code);
   };
 
   private readonly onBlur = (): void => {
     this.keys.clear();
-    this.dragging = false;
-    this.lookPointerId = null;
+    const pointerId = this.lookPointerId;
+    if (pointerId !== null) this.releaseLookPointer(pointerId);
+    for (const action of Object.keys(this.virtualInput) as VirtualAction[]) {
+      this.virtualInput[action] = false;
+    }
+    this.jumpQueued = false;
     this.setVirtualMove(0, 0, false);
   };
 
+  private readonly onVisibilityChange = (): void => {
+    if (document.hidden) this.onBlur();
+  };
+
   private readonly onPointerDown = (event: PointerEvent): void => {
+    if (this.inputSuspended || document.hidden) return;
     if (this.mode === 'tour') {
       this.interruptTour();
       return;
@@ -747,6 +782,7 @@ export class PlayerController {
 
     this.dragging = true;
     this.lookPointerId = event.pointerId;
+    this.lookTravel = 0;
     this.lastPointerX = event.clientX;
     this.lastPointerY = event.clientY;
     try {
@@ -763,6 +799,8 @@ export class PlayerController {
     const dy = event.clientY - this.lastPointerY;
     this.lastPointerX = event.clientX;
     this.lastPointerY = event.clientY;
+    this.lookTravel += Math.hypot(dx, dy);
+    if (this.lookTravel < LOOK_DRAG_DISTANCE) return;
 
     // 第一人称 FPS / 手游视角手感：向右滑 → 向右转，向上滑 → 向上看
     const sensitivity = event.pointerType === 'touch' ? TOUCH_LOOK_SENSITIVITY : LOOK_SENSITIVITY;
@@ -772,11 +810,16 @@ export class PlayerController {
 
   private readonly onPointerUp = (event: PointerEvent): void => {
     if (event.pointerId !== this.lookPointerId) return;
+    this.releaseLookPointer(event.pointerId);
+  };
+
+  private releaseLookPointer(pointerId: number): void {
     this.dragging = false;
     this.lookPointerId = null;
+    this.lookTravel = 0;
     try {
-      if (this.domElement.hasPointerCapture(event.pointerId)) {
-        this.domElement.releasePointerCapture(event.pointerId);
+      if (this.domElement.hasPointerCapture(pointerId)) {
+        this.domElement.releasePointerCapture(pointerId);
       }
     } catch {
       // ignore
@@ -784,6 +827,7 @@ export class PlayerController {
   };
 
   private readonly onWheel = (): void => {
+    if (this.inputSuspended || document.hidden) return;
     if (this.mode === 'tour') {
       this.interruptTour();
       return;
@@ -797,10 +841,12 @@ export class PlayerController {
     window.addEventListener('keydown', this.onKeyDown);
     window.addEventListener('keyup', this.onKeyUp);
     window.addEventListener('blur', this.onBlur);
+    document.addEventListener('visibilitychange', this.onVisibilityChange);
     this.domElement.addEventListener('pointerdown', this.onPointerDown);
     this.domElement.addEventListener('pointermove', this.onPointerMove);
     this.domElement.addEventListener('pointerup', this.onPointerUp);
     this.domElement.addEventListener('pointercancel', this.onPointerUp);
+    this.domElement.addEventListener('lostpointercapture', this.onPointerUp);
     this.domElement.addEventListener('wheel', this.onWheel, { passive: true });
   }
 
@@ -808,10 +854,12 @@ export class PlayerController {
     window.removeEventListener('keydown', this.onKeyDown);
     window.removeEventListener('keyup', this.onKeyUp);
     window.removeEventListener('blur', this.onBlur);
+    document.removeEventListener('visibilitychange', this.onVisibilityChange);
     this.domElement.removeEventListener('pointerdown', this.onPointerDown);
     this.domElement.removeEventListener('pointermove', this.onPointerMove);
     this.domElement.removeEventListener('pointerup', this.onPointerUp);
     this.domElement.removeEventListener('pointercancel', this.onPointerUp);
+    this.domElement.removeEventListener('lostpointercapture', this.onPointerUp);
     this.domElement.removeEventListener('wheel', this.onWheel);
   }
 }

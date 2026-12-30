@@ -55,7 +55,7 @@ export function MobileControls() {
   const baseRef = useRef<HTMLDivElement | null>(null);
   const knobRef = useRef<HTMLDivElement | null>(null);
   const stickTouchId = useRef<number | null>(null);
-  const mouseActive = useRef(false);
+  const stickPointerId = useRef<number | null>(null);
 
   const visible = isMobile && mode === 'walk';
 
@@ -67,8 +67,16 @@ export function MobileControls() {
 
     const reset = () => {
       stickTouchId.current = null;
-      mouseActive.current = false;
+      const pointerId = stickPointerId.current;
+      stickPointerId.current = null;
+      if (pointerId !== null && base.hasPointerCapture(pointerId)) {
+        base.releasePointerCapture(pointerId);
+      }
       resetStickVisual(base, knob);
+    };
+
+    const resetWhenHidden = () => {
+      if (document.hidden) reset();
     };
 
     const onTouchStart = (event: TouchEvent) => {
@@ -110,12 +118,16 @@ export function MobileControls() {
     base.addEventListener('touchmove', onTouchMove, { passive: false });
     base.addEventListener('touchend', onTouchEnd, { passive: false });
     base.addEventListener('touchcancel', onTouchEnd, { passive: false });
+    window.addEventListener('blur', reset);
+    document.addEventListener('visibilitychange', resetWhenHidden);
 
     return () => {
       base.removeEventListener('touchstart', onTouchStart);
       base.removeEventListener('touchmove', onTouchMove);
       base.removeEventListener('touchend', onTouchEnd);
       base.removeEventListener('touchcancel', onTouchEnd);
+      window.removeEventListener('blur', reset);
+      document.removeEventListener('visibilitychange', resetWhenHidden);
       reset();
     };
   }, [visible]);
@@ -133,13 +145,14 @@ export function MobileControls() {
     if (!base) return;
 
     if (type === 'down') {
-      mouseActive.current = true;
+      if (event.button !== 0) return;
+      stickPointerId.current = event.pointerId;
       base.setPointerCapture(event.pointerId);
       applyStick(event.clientX, event.clientY, base.getBoundingClientRect(), base, knobRef.current);
-    } else if (type === 'move' && mouseActive.current) {
+    } else if (type === 'move' && stickPointerId.current === event.pointerId) {
       applyStick(event.clientX, event.clientY, base.getBoundingClientRect(), base, knobRef.current);
-    } else if (type === 'up' && mouseActive.current) {
-      mouseActive.current = false;
+    } else if (type === 'up' && stickPointerId.current === event.pointerId) {
+      stickPointerId.current = null;
       if (base.hasPointerCapture(event.pointerId)) base.releasePointerCapture(event.pointerId);
       resetStickVisual(base, knobRef.current);
     }
@@ -154,6 +167,7 @@ export function MobileControls() {
         onPointerMove={(event) => handleMousePointer(event, 'move')}
         onPointerUp={(event) => handleMousePointer(event, 'up')}
         onPointerCancel={(event) => handleMousePointer(event, 'up')}
+        onLostPointerCapture={(event) => handleMousePointer(event, 'up')}
         aria-label="移动摇杆"
         className="jz-touch-none pointer-events-auto absolute rounded-full border border-jz-gold/45 bg-slate-950/50 backdrop-blur-md"
         style={{

@@ -1,0 +1,425 @@
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { basename, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { gunzipSync } from 'node:zlib';
+import { decodePrimitive, loadDracoDecoder, readGlb } from './optimize-web-assets.mjs';
+
+const require = createRequire(import.meta.url);
+const RAPIER = require('@dimforge/rapier3d-compat');
+const { BufferAttribute, BufferGeometry, Group, Matrix4, Mesh, MeshBasicMaterial, Quaternion, Vector3 } = require('three');
+const { build } = createRequire(import.meta.resolve('vite'))('esbuild');
+const physicsModule = { exports: {} };
+// 复用上线的胶囊和落点参数，兼容不内置 TypeScript 支持的 Node 22。
+const { outputFiles: [physicsCode] } = await build({
+  stdin: {
+    contents: "export { PhysicsWorld } from './PhysicsWorld'; export { PLAYER_CENTER_TO_FEET } from './playerCapsule';",
+    resolveDir: fileURLToPath(new URL('../src/engine/', import.meta.url)),
+  },
+  bundle: true,
+  format: 'cjs',
+  packages: 'external',
+  platform: 'node',
+  write: false,
+});
+new Function('require', 'module', 'exports', physicsCode.text)(require, physicsModule, physicsModule.exports);
+const { PhysicsWorld, PLAYER_CENTER_TO_FEET } = physicsModule.exports;
+assert(Number.isFinite(PLAYER_CENTER_TO_FEET), '缺少漫游角色胶囊标高');
+
+const args = process.argv.slice(2);
+const useLegacyMinimap = args[0] === '--legacy-minimap';
+if (useLegacyMinimap) args.shift();
+assert(args.length <= 1, '用法: npm run verify:release -- [--legacy-minimap] [发布根目录]');
+const release = resolve(args[0] ?? fileURLToPath(new URL('../dist', import.meta.url)));
+const assets = resolve(release, 'assets');
+const readAsset = (name) => readFileSync(resolve(assets, name));
+const readJson = (name) => JSON.parse(readAsset(name));
+const manifest = readJson('assets-manifest.json');
+const original = readJson('landmarks.json');
+const artsFixture = JSON.parse(readFileSync(new URL('./data/release-arts-galleries.json', import.meta.url)));
+const finiteTriplet = (values) => Array.isArray(values) && values.length === 3 && values.every(Number.isFinite);
+
+// 与运行时 replaceLegacyAcademies 一致，碰撞检查只启用实际场景中的几何。
+const replacedCampusNodes = /^O6 · (?:初中学堂|高一学堂|高二学堂（新综合楼）|新综合楼 · (?:西翼\d+|入口转盘)|兰溪湖|兰溪石岸|状元桥|状元桥北岸广场|桥头圆形树坛广场|滨水大道与桥头广场)(?:$| · )/u;
+
+function verifyMinimap() {
+  const png = readAsset('minimap_bg.png');
+  assert.equal(png.subarray(0, 8).toString('hex'), '89504e470d0a1a0a', 'PNG 小地图格式不符');
+  if (useLegacyMinimap) return;
+  const webp = readAsset('minimap_bg.webp');
+  assert.equal(webp.toString('ascii', 0, 4), 'RIFF');
+  assert.equal(webp.toString('ascii', 8, 12), 'WEBP');
+  assert.equal(webp.readUInt32LE(4) + 8, webp.length, 'WebP 文件长度不符');
+  const width = png.readUInt32BE(16);
+  const height = png.readUInt32BE(20);
+  const mainChunk = webp.toString('ascii', 12, 16);
+  let actualSize;
+  if (mainChunk === 'VP8X') {
+    actualSize = [1 + webp.readUIntLE(24, 3), 1 + webp.readUIntLE(27, 3)];
+  } else if (mainChunk === 'VP8L') {
+    const pixelSize = webp.readUInt32LE(21);
+    actualSize = [1 + (pixelSize & 0x3fff), 1 + ((pixelSize >>> 14) & 0x3fff)];
+  } else {
+    assert.equal(mainChunk, 'VP8 ');
+    actualSize = [webp.readUInt16LE(26) & 0x3fff, webp.readUInt16LE(28) & 0x3fff];
+  }
+  assert.deepEqual(actualSize, [width, height], '小地图 PNG / WebP 分辨率不一致');
+  assert(webp.length < png.length, 'WebP 小地图应比回退 PNG 小');
+  console.log(`小地图 ${width} × ${height}，WebP ${webp.length} B，PNG ${png.length} B`);
+}
+
+function verifyAssets() {
+  assert.equal(manifest.version, 1);
+  assert.equal(manifest.compression, 'gzip');
+  assert(manifest.tiles.length > 0, '缺少详细分块');
+  assert.equal(new Set(manifest.tiles.map(({ id }) => id)).size, manifest.tiles.length, '分块 ID 重复');
+  assert.deepEqual(Object.keys(manifest.startup.colliders).sort(), ['academies', 'campus']);
+  const entries = [
+    manifest.palette, manifest.macroShell, manifest.startup.landmarks,
+    ...Object.values(manifest.startup.colliders), ...manifest.tiles,
+  ];
+  assert.equal(new Set(entries.map(({ url }) => url)).size, entries.length, '清单路径重复');
+  for (const { url, bytes } of entries) {
+    assert(/^optimized\/(?:tiles\/)?[\w.-]+$/u.test(url), `无效资产路径 ${url}`);
+    const contents = readAsset(url);
+    assert.ok(contents.length > 0, `资产为空 ${url}`);
+    assert.equal(contents.length, bytes, `文件长度 ${url}`);
+    const hash = /\.([0-9a-f]{8})\.(?:glb\.gz|json)$/u.exec(url)?.[1];
+    assert(hash, `资产文件名缺少哈希 ${url}`);
+    assert.equal(createHash('sha256').update(contents).digest('hex').slice(0, 8), hash, url);
+  }
+
+  const palette = readJson(manifest.palette.url);
+  assert.equal(palette.entries.length, manifest.palette.count, '材质调色板数量不符');
+  const { gltf } = readGlb(resolve(assets, manifest.macroShell.url));
+  const shellNames = new Set(gltf.nodes.map(({ name }) => name));
+  for (const tile of manifest.tiles) {
+    assert.ok(shellNames.has(`shell_${tile.id}`), `全景壳缺少分块 ${tile.id}`);
+    assert(Number.isFinite(tile.priority), `分块优先级 ${tile.id}`);
+    const { min, max, center, radius } = tile.bounds;
+    assert(finiteTriplet(min) && finiteTriplet(max) && finiteTriplet(center), `分块包围盒 ${tile.id}`);
+    assert(Number.isFinite(radius) && radius >= 0, `分块包围球 ${tile.id}`);
+  }
+  const triangles = gltf.meshes.reduce((sum, mesh) => sum + mesh.primitives.reduce((count, primitive) =>
+    count + gltf.accessors[primitive.indices].count / 3, 0), 0);
+  assert.equal(triangles, manifest.macroShell.triangles, '全景壳三角面数不符');
+
+  for (const [kind, fallback] of Object.entries({
+    campus: 'campus_collider.glb',
+    academies: 'academies_v50_collider.glb',
+  })) {
+    const packed = manifest.startup.colliders[kind].url;
+    assert(gunzipSync(readAsset(packed)).equals(readAsset(`colliders/${fallback}`)),
+      `压缩碰撞与回退 GLB 不一致 ${packed}`);
+  }
+
+  verifyMinimap();
+  const document = readFileSync(resolve(release, 'index.html'), 'utf8');
+  const bundles = [...document.matchAll(/(?:src|href)="\.\/assets\/([^"]+\.(?:js|css))"/gu)];
+  assert(bundles.length >= 2, '页面缺少构建后 JS / CSS');
+  for (const [, name] of bundles) assert(readAsset(name).length > 0, name);
+  const cover = /property="og:image"\s+content="([^"]+)"/u.exec(document)?.[1];
+  assert(cover && readAsset(basename(new URL(cover).pathname)).length > 0, '分享封面缺失');
+  console.log(`发布文件、哈希、全景壳与 JS / CSS / 封面通过，${entries.length} 份清单文件，${manifest.tiles.length} 个分块`);
+}
+
+function verifyLandmarkData() {
+  const { landmarks, spawn_point: spawn } = readJson(manifest.startup.landmarks.url);
+  const expectedById = new Map(original.landmarks.map((item) => [item.id, item]));
+  const checkedZones = new Set();
+  assert.equal(expectedById.size, original.landmarks.length, '原始地标 ID 重复');
+  assert.equal(landmarks.length, expectedById.size, '首屏地标缺失');
+  assert.equal(new Set(landmarks.map(({ id }) => id)).size, landmarks.length, '首屏地标 ID 重复');
+  assert(finiteTriplet(spawn.position) && Number.isFinite(spawn.height_above_ground_m), '出生点坐标不符');
+  for (const item of landmarks) {
+    const source = expectedById.get(item.id);
+    assert(source, `未知地标 ${item.id}`);
+    for (const key of ['position', 'camera_pos', 'camera_target', 'walk_pos']) {
+      if (key !== 'walk_pos' || item[key] !== undefined) assert(finiteTriplet(item[key]), `${item.id} ${key}`);
+      assert.deepEqual(item[key], source[key], `${item.id} ${key}`);
+    }
+    assert.equal(item.zone_asset, source.zone_asset, item.id);
+    assert(/^assets\/zones\/[\w.-]+\.glb$/u.test(item.zone_asset), `无效分区路径 ${item.zone_asset}`);
+    if (!checkedZones.has(item.zone_asset)) {
+      assert(readAsset(item.zone_asset.slice('assets/'.length)).length > 0, item.zone_asset);
+      checkedZones.add(item.zone_asset);
+    }
+  }
+  return { landmarks, spawn };
+}
+
+function extractColliders(kind, draco, material) {
+  const relative = manifest.startup.colliders[kind].url;
+  const { gltf, bin } = readGlb(resolve(assets, relative));
+  const root = new Group();
+  function visit(index, parent) {
+    const node = gltf.nodes[index];
+    if (kind === 'campus' && replacedCampusNodes.test(node.extras?.source_object ?? '')) return;
+    const transform = node.matrix
+      ? new Matrix4().fromArray(node.matrix)
+      : new Matrix4().compose(
+          new Vector3(...(node.translation ?? [0, 0, 0])),
+          new Quaternion(...(node.rotation ?? [0, 0, 0, 1])),
+          new Vector3(...(node.scale ?? [1, 1, 1])),
+        );
+    transform.premultiply(parent);
+    for (const primitive of gltf.meshes?.[node.mesh]?.primitives ?? []) {
+      assert.equal(primitive.mode ?? 4, 4, node.name);
+      const { positions, indices } = decodePrimitive(draco, gltf, bin, primitive);
+      const geometry = new BufferGeometry();
+      geometry.setAttribute('position', new BufferAttribute(positions, 3));
+      geometry.setIndex(new BufferAttribute(indices, 1));
+      geometry.applyMatrix4(transform);
+      const mesh = new Mesh(geometry, material);
+      mesh.name = node.extras?.source_object ?? node.name ?? '';
+      root.add(mesh);
+    }
+    for (const child of node.children ?? []) visit(child, transform);
+  }
+  for (const index of gltf.scenes[gltf.scene ?? 0].nodes) visit(index, new Matrix4());
+  return root;
+}
+
+function verifyLandmarkGround(physics, { landmarks, spawn }) {
+  const [x, eyeY, z] = spawn.position;
+  const start = physics.findSafeGround(x, z, eyeY + 0.25);
+  assert(start && Math.hypot(start.x - x, start.z - z) < 0.02, '出生点缺少平整落脚面');
+  assert(Math.abs(start.y - (eyeY - spawn.height_above_ground_m)) < 0.25, '出生点标高异常');
+
+  // 少数旧地标在 v15 中依赖现有环形净空搜索。逐点校验这一行为，避免把旧偏差扩大到其他地标。
+  const expectedFallback = new Map([
+    ['xiaoyoumei_art_museum', [1.55, 0.42]],
+    ['xiangshan_reading', [0.02, 0.70]],
+    ['girls_three', [1.55, 0.35]],
+    ['staff_residence', [0.02, 0.47]],
+    ['girls_dorm_one', [0.02, 0.41]],
+    ['motto_ascent', [0.02, 4.54]],
+  ]);
+  const shifted = [];
+  const inheritedOffsets = [];
+  let walkCount = 0;
+  for (const { id, walk_pos: walk, camera_pos: camera } of landmarks) {
+    const [wx, y, wz] = walk ?? camera;
+    const ground = physics.findSafeGround(wx, wz, y + 0.5);
+    if (!walk) {
+      if (!ground) shifted.push({ id, camera, ground });
+      continue;
+    }
+    walkCount += 1;
+    const allowed = expectedFallback.get(id) ?? [0.02, 0.35];
+    const dxz = ground ? Math.hypot(ground.x - wx, ground.z - wz) : Infinity;
+    const dy = ground ? Math.abs(ground.y - y) : Infinity;
+    if (dxz > allowed[0] || dy > allowed[1]) shifted.push({ id, dxz, dy, walk, ground });
+    else if (dxz > 0.02 || dy > 0.35) inheritedOffsets.push(id);
+  }
+  console.log(`地标 ${landmarks.length} 个，带步行落点 ${walkCount} 个，按相机坐标求地面的 ${landmarks.length - walkCount} 个`);
+  if (inheritedOffsets.length) console.log(`沿用 v15 落点偏差基线: ${inheritedOffsets.join(', ')}`);
+  assert.deepEqual(shifted, [], '步行地标落点异常');
+}
+
+const horizontalDistance = (a, b) => Math.hypot(a[0] - b[0], a[2] - b[2]);
+const interpolate = (a, b, t) => a.map((coordinate, index) => coordinate + (b[index] - coordinate) * t);
+
+class RouteChecks {
+  completed = 0;
+  problems = [];
+
+  constructor(physics) {
+    this.physics = physics;
+  }
+
+  walk(name, points, { tolerance = 0.39, stride = 0.058 } = {}) {
+    const [x, y, z] = points[0];
+    const ground = this.physics.raycastGroundY(x, z, y + 0.42);
+    const startError = ground === null ? Infinity : Math.abs(ground - y);
+    if (startError > tolerance) {
+      this.problems.push({ name, point: points[0], ground });
+      return;
+    }
+    const { body, collider } = this.physics.createPlayerBody(x, ground + PLAYER_CENTER_TO_FEET + 0.025, z);
+    const controller = this.physics.createCharacterController();
+    const pointError = (actual, plannedY) => Math.abs(actual.y - PLAYER_CENTER_TO_FEET - plannedY);
+    try {
+      for (let index = 1; index < points.length; index += 1) {
+        const point = points[index];
+        const [tx, ty, tz] = point;
+        let reached = false;
+        const frameLimit = Math.ceil(horizontalDistance(points[index - 1], point) / stride) * 2 + 80;
+        for (let frame = 0; frame < frameLimit; frame += 1) {
+          const pos = body.translation();
+          const dx = tx - pos.x;
+          const dz = tz - pos.z;
+          const distance = Math.hypot(dx, dz);
+          if (distance <= 0.065) {
+            if (pointError(pos, ty) > tolerance) throw new Error(JSON.stringify({ point, pos }));
+            reached = true;
+            break;
+          }
+          const scale = Math.min(stride, distance) / distance;
+          controller.computeColliderMovement(collider, { x: dx * scale, y: -0.028, z: dz * scale },
+            undefined, undefined, (other) => other.handle !== collider.handle);
+          const m = controller.computedMovement();
+          body.setNextKinematicTranslation({ x: pos.x + m.x, y: pos.y + m.y, z: pos.z + m.z });
+          this.physics.step(1 / 60);
+        }
+        if (!reached) throw new Error(JSON.stringify({ point, pos: body.translation() }));
+      }
+      this.completed += 1;
+    } catch (error) {
+      this.problems.push({ name, detail: error.message });
+    } finally {
+      this.physics.world.removeRigidBody(body);
+      this.physics.world.removeCharacterController(controller);
+      this.physics.step(1 / 60);
+    }
+  }
+
+  both(name, points, options) {
+    this.walk(`${name} 去程`, points, options);
+    this.walk(`${name} 回程`, [...points].reverse(), options);
+  }
+}
+
+function verifyWideStair(routes, landmarks) {
+  const north = original.road_rework_stage.north_terrace_and_stairs.stairs;
+  assert(north.clear_width_m >= 10, '理科楼宽梯净宽不足');
+  assert.equal(north.wide_access_routes.length, 5, '理科楼宽梯缺少横向采样');
+  for (const [index, line] of north.wide_access_routes.entries()) {
+    routes.both(`理科楼宽梯通道 ${index + 1}`, line, { tolerance: 0.44 });
+  }
+  for (let flight = 0; flight < north.intermediate_landings; flight += 1) {
+    const between = 1 + flight * 2;
+    const landing = north.wide_access_routes.map((line) => interpolate(line[between], line[between + 1], 0.5));
+    routes.both(`理科楼宽梯平台 ${flight + 1}`, landing, { tolerance: 0.44 });
+  }
+  // 已确认的广场净高，以 v15 理科楼屋脊量测 16.778 米为参照。
+  const plaza = landmarks.get('upper_plaza').walk_pos;
+  const stair = landmarks.get('terrace_stairs').walk_pos;
+  assert(plaza[1] - 16.778 >= 8, '北区上层广场应比理科楼屋顶高至少 8 米');
+  const connecting = [
+    ...[...north.route].reverse(),
+    [-387.8, stair[1], stair[2]], [-391.1, stair[1], stair[2]],
+    [-394.5, plaza[1], stair[2]], [-398, plaza[1], stair[2]], plaza,
+  ];
+  routes.both('理科楼侧梯脚到男三上层广场', connecting, { tolerance: 0.44 });
+}
+
+function verifyBSeat(routes, landmarks) {
+  const y = landmarks.get('boys_three_b').walk_pos[1];
+  for (const z of [-446.05, -445.3, -444.55]) {
+    const range = [[-386.25, y, z], [-392.5, y, z], [-398.9, y, z]];
+    // 入口齐路，既检查连续支承，也检查两端能通过角色胶囊。
+    for (const [x, grade, sampleZ] of range) {
+      const ground = routes.physics.raycastGroundY(x, sampleZ, grade + 0.3);
+      assert(ground !== null && Math.abs(ground - grade) < 0.08, `男三 B 座路面高差 ${x}, ${sampleZ}: ${ground}`);
+    }
+    routes.both(`男三 B 座齐路入口 z=${z}`, range, { tolerance: 0.08, stride: 0.075 });
+  }
+}
+
+function verifyArtsGalleries(routes) {
+  assert.equal(artsFixture.routes.length, 10);
+  for (const { name, points } of artsFixture.routes) routes.both(name, points, { tolerance: 0.44, stride: 0.07 });
+  for (const { name, points, blocked } of artsFixture.rays) {
+    const [origin, target] = points.map((point) => new Vector3(...point));
+    const delta = target.clone().sub(origin);
+    const hit = routes.physics.world.castRay(new RAPIER.Ray(origin, delta.clone().normalize()), delta.length(), true);
+    const label = hit && routes.physics.getColliderName(hit.collider.handle);
+    if (blocked ? !label?.includes('高三文科楼') : hit) {
+      routes.problems.push({ name, expected: blocked ? '红砖栏板' : '敞开', points, label });
+    }
+  }
+  console.log(`文科楼洞口与栏板探测 ${artsFixture.rays.length} 点`);
+}
+
+function verifyWoodenWalk(routes, boardwalk) {
+  const sections = boardwalk.centerline_xyz;
+  assert(sections.length >= 40 && boardwalk.clear_width_m >= 4, '临湖木廊缺少连续路径或净宽不足');
+  function extendedPoint(end, inside, outward) {
+    const length = horizontalDistance(end, inside);
+    const x = end[0] + (end[0] - inside[0]) * outward / length;
+    const z = end[2] + (end[2] - inside[2]) * outward / length;
+    const height = routes.physics.raycastGroundY(x, z, end[1] + 0.42);
+    assert(height !== null && Math.abs(height - end[1]) <= 0.21, `木廊端头未与地面连接，${x}, ${z}: ${height}`);
+    return [x, height, z];
+  }
+  for (const offset of [0, -1.55, 1.55]) {
+    const line = sections.map((center, index) => {
+      const inner = boardwalk.inner_edge_xyz[index];
+      const outer = boardwalk.outer_edge_xyz[index];
+      const width = horizontalDistance(inner, outer);
+      return center.map((value, axis) => value + (outer[axis] - inner[axis]) * offset / width);
+    });
+    const path = [
+      ...[1.35, 0.85, 0.4].map((farther) => extendedPoint(line[0], line[1], farther)),
+      ...line.filter((_, index) => index % 3 === 0 || index === line.length - 1),
+      ...[0.4, 0.85, 1.35].map((farther) => extendedPoint(line.at(-1), line.at(-2), farther)),
+    ];
+    routes.both(`兰溪湖木栈道含两端接地，偏移 ${offset} 米`, path, { tolerance: 0.19, stride: 0.052 });
+  }
+}
+
+function verifyBridgehead(routes, link) {
+  const [start, end] = link.points_xyz_m;
+  const length = horizontalDistance(start, end);
+  const dx = (end[0] - start[0]) / length;
+  const dz = (end[2] - start[2]) / length;
+  for (const offset of [-0.76, 0, 0.76]) {
+    let latestHeight;
+    const points = [];
+    const labels = new Set();
+    for (let along = -0.24; along <= length + 0.36; along += 0.06) {
+      const x = start[0] + along * dx - offset * dz;
+      const z = start[2] + along * dz + offset * dx;
+      const rayY = 1.3;
+      const hit = routes.physics.world.castRay(new RAPIER.Ray({ x, y: rayY, z }, { x: 0, y: -1, z: 0 }), 2, true);
+      assert(hit, `状元桥桥头路面断开 ${x}, ${z}`);
+      const y = rayY - hit.timeOfImpact;
+      assert(y >= 0.015 && y <= 0.35, `状元桥桥头标高异常 ${x}, ${y}, ${z}`);
+      if (latestHeight !== undefined) assert(Math.abs(y - latestHeight) <= 0.035, `状元桥桥头接缝过高 ${x}, ${z}`);
+      points.push([x, y, z]);
+      latestHeight = y;
+      labels.add(routes.physics.getColliderName(hit.collider.handle));
+    }
+    for (const reference of ['复核路网 · 沥青路面', '状元桥 · 栏杆前桥头人行缓坡', '状元桥桥面']) {
+      assert([...labels].some((name) => name?.includes(reference)), `状元桥偏移 ${offset} 米缺少 ${reference}`);
+    }
+    if (offset === 0) routes.both('状元桥北端车道经缓坡到桥面', [points[0], points.at(-1)], { tolerance: 0.16 });
+  }
+}
+
+console.log(`验收目录 ${release}`);
+verifyAssets();
+const data = verifyLandmarkData();
+const physics = await PhysicsWorld.create();
+const material = new MeshBasicMaterial();
+try {
+  const draco = await loadDracoDecoder();
+  for (const kind of ['campus', 'academies']) {
+    const root = extractColliders(kind, draco, material);
+    const count = physics.addStaticTrimeshes(root);
+    root.traverse((node) => node.geometry?.dispose());
+    assert(count.colliders && count.triangles, `缺少碰撞几何 ${kind}`);
+    console.log(`碰撞 ${kind}: ${count.colliders} 个网格，${count.triangles} 个三角面`);
+  }
+  verifyLandmarkGround(physics, data);
+
+  const routes = new RouteChecks(physics);
+  const landmarks = new Map(data.landmarks.map((item) => [item.id, item]));
+  const links = original.road_rework_stage.local_pedestrian_links;
+  verifyWideStair(routes, landmarks);
+  console.log(`理科楼宽梯检查结束，累计通过 ${routes.completed} 条`);
+  verifyBSeat(routes, landmarks);
+  console.log(`男三 B 座路边入口检查结束，累计通过 ${routes.completed} 条`);
+  verifyArtsGalleries(routes);
+  verifyWoodenWalk(routes, links.lanxi_art_boardwalk);
+  console.log(`兰溪湖木栈道检查结束，累计通过 ${routes.completed} 条`);
+  verifyBridgehead(routes, links.zhuangyuan_bridgehead);
+  assert.deepEqual(routes.problems, [], '走线或结构探测未通过');
+  console.log(`角色胶囊走测通过 ${routes.completed} 条`);
+} finally {
+  material.dispose();
+  physics.dispose();
+}
