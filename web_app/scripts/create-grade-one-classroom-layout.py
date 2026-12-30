@@ -1,9 +1,10 @@
 """Place four classrooms per storey within the measured Grade One eaves."""
 import argparse
+from importlib import import_module
 import json
 from pathlib import Path
 
-LEVELS = (.73, 4.28, 7.83, 11.38)
+LEVELS = import_module('grade-one-levels').FLOOR_ELEVATIONS
 LONG = (.9993907, -.0348995)
 ACROSS = (.0348995, .9993907)
 BAYS = (

@@ -4,9 +4,13 @@ import { resolve } from 'node:path';
 import { Matrix4, Quaternion, Vector3 } from 'three';
 import { decodePrimitive, loadDracoDecoder, readGlb } from './optimize-web-assets.mjs';
 
-const [source, target, layout] = process.argv.slice(2);
-assert(source && target && layout, 'Usage: remove-old-grade-one-classrooms.mjs SOURCE TARGET LAYOUT.json');
-const { rows } = JSON.parse(readFileSync(layout, 'utf8'));
+const [source, target, layout, scope] = process.argv.slice(2);
+assert(source && target && layout && (scope === undefined || scope === '--retired-corridor-caps'),
+  'Usage: remove-old-grade-one-classrooms.mjs SOURCE TARGET LAYOUT.json [--retired-corridor-caps]');
+const capsOnly = scope === '--retired-corridor-caps';
+const { rows, floor_elevations_m: levels } = JSON.parse(readFileSync(layout, 'utf8'));
+assert(levels.length && levels.every(Number.isFinite), 'Expected measured Grade One floor elevations');
+const classroomCeiling = levels.at(-1) + 3.29;
 const { gltf, bin } = readGlb(resolve(source));
 const draco = await loadDracoDecoder();
 const chunks = [bin.subarray(0, gltf.buffers[0].byteLength)];
@@ -28,14 +32,18 @@ const volumes = rows.map(row => {
   const edge = side => row.width / 2 + (row.corridor_sides.includes(side) ? .705 : .355);
   const make = (low, high, roomKind) => [
     [0, low, 1], [0, high, -1],
-    [1, .478, 1], [1, 14.67, -1],
+    [1, .478, 1], [1, classroomCeiling, -1],
     [2, -edge(-1) - (roomKind === 'doors' ? .17 : 0), 1],
     [2, edge(1) + (roomKind === 'doors' ? .17 : 0), -1],
   ];
+  const caps = make(-2.2, 33.2, 'doors');
+  caps[2] = [1, classroomCeiling + .012, 1];
+  caps[3] = [1, classroomCeiling + (levels[1] - levels[0]) + .20, -1];
   return {
     local,
     shell: make(row.start_m - .108, row.end_m + .108, 'shell'),
     doors: make(-1.55, 32.45, 'doors'),
+    caps,
   };
 });
 
@@ -165,7 +173,7 @@ let deactivated = 0;
 function walk(index, parent) {
   const node = gltf.nodes[index];
   const name = node.extras?.source_object ?? node.name;
-  if (oldRooms.has(name)) {
+  if (!capsOnly && oldRooms.has(name)) {
     deactivated++;
     return;
   }
@@ -175,12 +183,13 @@ function walk(index, parent) {
     new Vector3(...(node.scale ?? [1, 1, 1])),
   );
   const matrix = local.premultiply(parent);
-  if (name === '19 高一学堂 · v50') trim(gltf.meshes[node.mesh], matrix, 'shell');
-  if (mixed.test(name)) trim(gltf.meshes[node.mesh], matrix, 'doors');
+  if (!capsOnly && name === '19 高一学堂 · v50') trim(gltf.meshes[node.mesh], matrix, 'shell');
+  if (mixed.test(name)) trim(gltf.meshes[node.mesh], matrix, capsOnly ? 'caps' : 'doors');
   for (const child of node.children ?? []) walk(child, matrix);
 }
 for (const i of gltf.scenes[gltf.scene ?? 0].nodes) walk(i, new Matrix4());
-assert(deactivated === 1 || deactivated === 2, 'Unexpected number of old classroom nodes');
+assert(capsOnly ? deactivated === 0 : deactivated === 1 || deactivated === 2,
+  'Unexpected number of old classroom nodes');
 for (const scene of gltf.scenes) scene.nodes = scene.nodes.filter(i => keepNodes.has(i));
 for (const node of gltf.nodes) if (node.children) node.children = node.children.filter(i => keepNodes.has(i));
 

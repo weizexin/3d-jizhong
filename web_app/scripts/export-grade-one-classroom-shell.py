@@ -187,7 +187,8 @@ def main():
     exporter=import_module('relocate-qingling-square')
     data=json.loads(args.layout.read_text(encoding='utf-8'))
     rooms=data['rooms']
-    assert len(rooms)==48
+    floors = data['floor_elevations_m']
+    assert len(rooms) == 4 * len(data['rows']) * len(floors)
     render_mesh, collision_mesh=geo.Mesh(),geo.Mesh()
     for room in rooms:
         Classroom(room,geo,render_mesh,collision_mesh).build(data['partition_m'])
@@ -198,7 +199,9 @@ def main():
         obj=mesh.object(scene,name,None if physical else palette(geo))
         obj['layout_source']='用户确认每排四间，同一排采用实测走廊轴、房宽和层高'
         exporter.export_scene(scene,args.output/(kind+'.glb'),physical)
-    print('Rebuilt 48 classrooms with 128 corridor doorways and 128 corridor windows.')
+    frontage_count = sum(len(room['corridor_sides']) for room in rooms)
+    openings = 2 * frontage_count
+    print(f'Rebuilt {len(rooms)} classrooms with {openings} corridor doorways and {openings} corridor windows.')
 
 
 if __name__=='__main__':

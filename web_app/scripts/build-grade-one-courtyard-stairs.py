@@ -10,6 +10,7 @@ import bmesh
 import bpy
 from mathutils import Vector
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 ACADEMY = '19 高一学堂 · v50'
 SUPPLEMENTAL_GUARDS = '19 高一学堂 · 补齐临空栏杆'
@@ -18,7 +19,7 @@ ORIGIN = Vector((-330,-151,0))
 Q = Vector((.999390304,.034913704,0))
 R = Vector((.034913704,-.999390304,0))
 UP = Vector((0,0,1))
-LEVELS = (.73,4.28,7.83,11.38)
+LEVELS = import_module('grade-one-levels').FLOOR_ELEVATIONS
 # q, r centre of the small stair enclosure and the four surveyed aisle lips.
 SITES = {
     'A': (5.215,-17.529,-27.579,-7.596,1),
