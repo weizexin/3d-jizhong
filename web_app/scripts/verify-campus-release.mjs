@@ -150,13 +150,9 @@ function verifyLandmarkData() {
   return { landmarks, spawn };
 }
 
-function extractColliders(kind, draco, material) {
-  const relative = manifest.startup.colliders[kind].url;
-  const { gltf, bin } = readGlb(resolve(assets, relative));
-  const root = new Group();
+function visitSceneNodes(gltf, visitor) {
   function visit(index, parent) {
     const node = gltf.nodes[index];
-    if (kind === 'campus' && replacedCampusNodes.test(node.extras?.source_object ?? '')) return;
     const transform = node.matrix
       ? new Matrix4().fromArray(node.matrix)
       : new Matrix4().compose(
@@ -165,6 +161,18 @@ function extractColliders(kind, draco, material) {
           new Vector3(...(node.scale ?? [1, 1, 1])),
         );
     transform.premultiply(parent);
+    if (visitor(node, transform) === false) return;
+    for (const child of node.children ?? []) visit(child, transform);
+  }
+  for (const index of gltf.scenes[gltf.scene ?? 0].nodes) visit(index, new Matrix4());
+}
+
+function extractColliders(kind, draco, material) {
+  const relative = manifest.startup.colliders[kind].url;
+  const { gltf, bin } = readGlb(resolve(assets, relative));
+  const root = new Group();
+  visitSceneNodes(gltf, (node, transform) => {
+    if (kind === 'campus' && replacedCampusNodes.test(node.extras?.source_object ?? '')) return false;
     for (const primitive of gltf.meshes?.[node.mesh]?.primitives ?? []) {
       assert.equal(primitive.mode ?? 4, 4, node.name);
       const { positions, indices } = decodePrimitive(draco, gltf, bin, primitive);
@@ -176,10 +184,37 @@ function extractColliders(kind, draco, material) {
       mesh.name = node.extras?.source_object ?? node.name ?? '';
       root.add(mesh);
     }
-    for (const child of node.children ?? []) visit(child, transform);
-  }
-  for (const index of gltf.scenes[gltf.scene ?? 0].nodes) visit(index, new Matrix4());
+  });
   return root;
+}
+
+function verifyGradeOneRearRoof(draco, axis) {
+  assert(Number.isFinite(axis), '高一后廊缺少中心线');
+  const { gltf, bin } = readGlb(resolve(assets, 'zones/academies_v50.glb'));
+  const bounds = [[Infinity, -Infinity], [Infinity, -Infinity]];
+  const point = new Vector3();
+  visitSceneNodes(gltf, (node, transform) => {
+    if ((node.extras?.source_object ?? node.name) !== '高一学堂 · 两处后侧梯厕实拍外观') return;
+    for (const primitive of gltf.meshes[node.mesh].primitives) {
+      if (gltf.materials[primitive.material]?.name !== '高一后侧梯厕 · 青绿瓦陇与脊饰') continue;
+      const { positions } = decodePrimitive(draco, gltf, bin, primitive);
+      for (let i = 0; i < positions.length; i += 3) {
+        point.fromArray(positions, i).applyMatrix4(transform);
+        const x = point.x + 330;
+        const z = point.z - 151;
+        const q = 0.999390304 * x - 0.034913704 * z;
+        const r = 0.034913704 * x + 0.999390304 * z;
+        const range = bounds[Number(r > 0)];
+        range[0] = Math.min(range[0], q);
+        range[1] = Math.max(range[1], q);
+      }
+    }
+  });
+  for (const [index, [min, max]] of bounds.entries()) {
+    assert(max - min > 10 && Math.abs((min + max) / 2 - axis) < 0.02,
+      `高一后廊跨廊屋顶 ${index + 1} 未对中，屋檐 ${min} 至 ${max}，轴线 ${axis}`);
+  }
+  console.log('高一两组后侧屋檐沿走廊轴线对中');
 }
 
 function verifyLandmarkGround(physics, { landmarks, spawn }) {
@@ -279,6 +314,17 @@ class RouteChecks {
   both(name, points, options) {
     this.walk(`${name} 去程`, points, options);
     this.walk(`${name} 回程`, [...points].reverse(), options);
+  }
+}
+
+function verifyNamedWalks(routes, area, walks) {
+  const checkedNames = new Set();
+  for (const { name, points_xyz_m: points, tolerance = 0.2 } of walks) {
+    assert(typeof name === 'string' && name.length && !checkedNames.has(name), `${area} 走线名称无效`);
+    assert(Array.isArray(points) && points.length >= 2 && points.every(finiteTriplet), `${area} ${name} 走线坐标无效`);
+    assert(Number.isFinite(tolerance) && tolerance > 0, `${area} ${name} 高差容许值无效`);
+    checkedNames.add(name);
+    routes.both(`${area} ${name}`, points, { tolerance });
   }
 }
 
@@ -432,6 +478,8 @@ const physics = await PhysicsWorld.create();
 const material = new MeshBasicMaterial();
 try {
   const draco = await loadDracoDecoder();
+  const gradeOneLayout = original.local_revision?.grade_one_rear_stair_toilet;
+  if (gradeOneLayout?.alignment) verifyGradeOneRearRoof(draco, gradeOneLayout.alignment.corridor_axis_q_m);
   for (const kind of ['campus', 'academies']) {
     const root = extractColliders(kind, draco, material);
     if (original.local_revision?.grade_one_rear_stair_toilet) {
@@ -452,7 +500,6 @@ try {
   verifyBSeat(routes, landmarks);
   console.log(`男三 B 座路边入口检查结束，累计通过 ${routes.completed} 条`);
   verifyArtsGalleries(routes);
-  const gradeOneLayout = original.local_revision?.grade_one_rear_stair_toilet;
   if (gradeOneLayout) verifyGradeOneRearStairs(routes, gradeOneLayout);
   const classrooms = original.local_revision?.academy_classrooms?.grade_one;
   if (classrooms?.middle_ground_open_walks_xyz) {
@@ -462,6 +509,18 @@ try {
     for (const [index, path] of classrooms.middle_ground_open_walks_xyz.entries()) {
       routes.both(`高一中排首层空厅通行 ${index + 1}`, path, { tolerance: 0.15 });
     }
+  }
+  const doors = classrooms?.door_leaves;
+  if (doors) {
+    assert.equal(doors.count, 2 * classrooms.corridor_frontage_count, '高一教室门扇数量与走廊门洞不一致');
+    assert(doors.walks.length >= 8, '高一教室缺少各排走廊和前后门走测');
+    verifyNamedWalks(routes, '高一教室', doors.walks);
+  }
+  const gradeOneFront = original.local_revision?.grade_one_front_move;
+  if (gradeOneFront) {
+    assert(Number.isFinite(gradeOneFront.meters) && gradeOneFront.meters > 0, '高一前楼前移量无效');
+    assert(gradeOneFront.walks.length >= 6, '高一前楼缺少入口和接廊走测');
+    verifyNamedWalks(routes, '高一前楼', gradeOneFront.walks);
   }
   verifyWoodenWalk(routes, links.lanxi_art_boardwalk);
   console.log(`兰溪湖木栈道检查结束，累计通过 ${routes.completed} 条`);
