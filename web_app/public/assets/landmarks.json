@@ -3015,33 +3015,33 @@
       "zone": "zone_02_campus_modern",
       "zone_asset": "assets/zones/zone_02_campus_modern.glb",
       "position": [
-        -144.005,
+        -148.305,
         2.73,
         -45.091
       ],
       "camera_pos": [
-        -114.005,
+        -118.305,
         19,
         -13.324
       ],
       "camera_target": [
-        -144.005,
+        -148.305,
         8,
         -45.091
       ],
       "description": "靠初中教学楼侧从低坪登上一楼，向上半层到二楼。科学馆门廊从二楼平接校友楼方向的上广场。五层之上为屋顶平台和天文台。",
       "blender_position": [
-        -144.005,
+        -148.305,
         45.091,
         2.73
       ],
       "blender_camera_pos": [
-        -114.005,
+        -118.305,
         13.324,
         19
       ],
       "blender_camera_target": [
-        -144.005,
+        -148.305,
         45.091,
         8
       ],
@@ -3054,12 +3054,12 @@
         ]
       },
       "walk_pos": [
-        -182.005,
+        -188.604,
         0.04,
         -52.524
       ],
       "blender_walk_pos": [
-        -182.005,
+        -188.604,
         52.524,
         0.04
       ],
@@ -7174,26 +7174,46 @@
       "zone": "zone_02_campus_modern",
       "zone_asset": "assets/zones/zone_02_campus_modern.glb",
       "position": [
-        -124.105,
+        -128.405,
         2.73,
         -43.324
       ],
       "walk_pos": [
-        -121.965,
+        -126.265,
         2.73,
         -45.624
       ],
       "camera_pos": [
-        -119.405,
+        -123.705,
         4.35,
         -43.504
       ],
       "camera_target": [
-        -129.025,
+        -133.325,
         3.75,
         -41.374
       ],
-      "description": "科学馆机房实拍外观，蓝色电脑桌、白色塑料包边、绿窗帘、吊灯与壁扇。"
+      "description": "科学馆机房实拍外观，蓝色电脑桌、白色塑料包边、绿窗帘、吊灯与壁扇。",
+      "blender_position": [
+        -128.405,
+        43.324,
+        2.73
+      ],
+      "blender_walk_pos": [
+        -126.265,
+        45.624,
+        2.73
+      ],
+      "blender_camera_pos": [
+        -123.705,
+        43.504,
+        4.35
+      ],
+      "blender_camera_target": [
+        -133.325,
+        41.374,
+        3.75
+      ]
     },
     {
       "id": "old_science_lab_2",
@@ -7202,26 +7222,46 @@
       "zone": "zone_02_campus_modern",
       "zone_asset": "assets/zones/zone_02_campus_modern.glb",
       "position": [
-        -124.105,
+        -128.405,
         5.14,
         -43.324
       ],
       "walk_pos": [
-        -121.965,
+        -126.265,
         5.14,
         -45.624
       ],
       "camera_pos": [
-        -119.405,
+        -123.705,
         6.76,
         -43.504
       ],
       "camera_target": [
-        -129.025,
+        -133.325,
         6.16,
         -41.374
       ],
-      "description": "科学馆机房实拍外观，蓝色电脑桌、白色塑料包边、绿窗帘、吊灯与壁扇。"
+      "description": "科学馆机房实拍外观，蓝色电脑桌、白色塑料包边、绿窗帘、吊灯与壁扇。",
+      "blender_position": [
+        -128.405,
+        43.324,
+        5.14
+      ],
+      "blender_walk_pos": [
+        -126.265,
+        45.624,
+        5.14
+      ],
+      "blender_camera_pos": [
+        -123.705,
+        43.504,
+        6.76
+      ],
+      "blender_camera_target": [
+        -133.325,
+        41.374,
+        6.16
+      ]
     },
     {
       "id": "old_science_lab_3",
@@ -7230,26 +7270,46 @@
       "zone": "zone_02_campus_modern",
       "zone_asset": "assets/zones/zone_02_campus_modern.glb",
       "position": [
-        -124.105,
+        -128.405,
         8.69,
         -43.324
       ],
       "walk_pos": [
-        -121.965,
+        -126.265,
         8.69,
         -45.624
       ],
       "camera_pos": [
-        -119.405,
+        -123.705,
         10.309999999999999,
         -43.504
       ],
       "camera_target": [
-        -129.025,
+        -133.325,
         9.709999999999999,
         -41.374
       ],
-      "description": "科学馆机房实拍外观，蓝色电脑桌、白色塑料包边、绿窗帘、吊灯与壁扇。"
+      "description": "科学馆机房实拍外观，蓝色电脑桌、白色塑料包边、绿窗帘、吊灯与壁扇。",
+      "blender_position": [
+        -128.405,
+        43.324,
+        8.69
+      ],
+      "blender_walk_pos": [
+        -126.265,
+        45.624,
+        8.69
+      ],
+      "blender_camera_pos": [
+        -123.705,
+        43.504,
+        10.309999999999999
+      ],
+      "blender_camera_target": [
+        -133.325,
+        41.374,
+        9.709999999999999
+      ]
     },
     {
       "id": "old_science_lab_4",
@@ -7258,26 +7318,46 @@
       "zone": "zone_02_campus_modern",
       "zone_asset": "assets/zones/zone_02_campus_modern.glb",
       "position": [
-        -124.105,
+        -128.405,
         12.24,
         -43.324
       ],
       "walk_pos": [
-        -121.965,
+        -126.265,
         12.24,
         -45.624
       ],
       "camera_pos": [
-        -119.405,
+        -123.705,
         13.86,
         -43.504
       ],
       "camera_target": [
-        -129.025,
+        -133.325,
         13.26,
         -41.374
       ],
-      "description": "科学馆机房实拍外观，蓝色电脑桌、白色塑料包边、绿窗帘、吊灯与壁扇。"
+      "description": "科学馆机房实拍外观，蓝色电脑桌、白色塑料包边、绿窗帘、吊灯与壁扇。",
+      "blender_position": [
+        -128.405,
+        43.324,
+        12.24
+      ],
+      "blender_walk_pos": [
+        -126.265,
+        45.624,
+        12.24
+      ],
+      "blender_camera_pos": [
+        -123.705,
+        43.504,
+        13.86
+      ],
+      "blender_camera_target": [
+        -133.325,
+        41.374,
+        13.26
+      ]
     },
     {
       "id": "old_science_lab_5",
@@ -7286,26 +7366,46 @@
       "zone": "zone_02_campus_modern",
       "zone_asset": "assets/zones/zone_02_campus_modern.glb",
       "position": [
-        -124.105,
+        -128.405,
         15.79,
         -43.324
       ],
       "walk_pos": [
-        -121.965,
+        -126.265,
         15.79,
         -45.624
       ],
       "camera_pos": [
-        -119.405,
+        -123.705,
         17.41,
         -43.504
       ],
       "camera_target": [
-        -129.025,
+        -133.325,
         16.81,
         -41.374
       ],
-      "description": "科学馆机房实拍外观，蓝色电脑桌、白色塑料包边、绿窗帘、吊灯与壁扇。"
+      "description": "科学馆机房实拍外观，蓝色电脑桌、白色塑料包边、绿窗帘、吊灯与壁扇。",
+      "blender_position": [
+        -128.405,
+        43.324,
+        15.79
+      ],
+      "blender_walk_pos": [
+        -126.265,
+        45.624,
+        15.79
+      ],
+      "blender_camera_pos": [
+        -123.705,
+        43.504,
+        17.41
+      ],
+      "blender_camera_target": [
+        -133.325,
+        41.374,
+        16.81
+      ]
     },
     {
       "id": "old_science_upper_landing",
@@ -7314,18 +7414,18 @@
       "zone": "zone_02_campus_modern",
       "zone_asset": "assets/zones/zone_02_campus_modern.glb",
       "position": [
-        -113.555,
+        -117.855,
         5.14,
         -49.054
       ],
       "description": "正门带浅灰三角门廊，朝向校友楼和牌坊，同标高接庆龄广场上层。",
       "blender_camera_pos": [
-        -99.905,
+        -104.205,
         48.824,
         7.65
       ],
       "blender_camera_target": [
-        -117.955,
+        -122.255,
         49.074,
         11
       ],
@@ -7338,27 +7438,27 @@
         ]
       },
       "walk_pos": [
-        -113.555,
+        -117.855,
         5.14,
         -49.054
       ],
       "camera_pos": [
-        -99.905,
+        -104.205,
         7.65,
         -48.824
       ],
       "camera_target": [
-        -117.955,
+        -122.255,
         11,
         -49.074
       ],
       "blender_position": [
-        -113.555,
+        -117.855,
         49.054,
         5.14
       ],
       "blender_walk_pos": [
-        -113.555,
+        -117.855,
         49.054,
         5.14
       ]
@@ -7426,18 +7526,18 @@
       "zone": "zone_02_campus_modern",
       "zone_asset": "assets/zones/zone_02_campus_modern.glb",
       "position": [
-        -133.705,
+        -138.005,
         19.34,
         -50.524
       ],
       "description": "第五层上面的屋顶平台，方形小教室和圆顶天文台在屋顶上。",
       "blender_camera_pos": [
-        -118.905,
+        -123.205,
         52.824,
         25
       ],
       "blender_camera_target": [
-        -128.205,
+        -132.505,
         48.424,
         22.3
       ],
@@ -7450,27 +7550,27 @@
         ]
       },
       "walk_pos": [
-        -133.705,
+        -138.005,
         19.34,
         -50.524
       ],
       "camera_pos": [
-        -118.905,
+        -123.205,
         25,
         -52.824
       ],
       "camera_target": [
-        -128.205,
+        -132.505,
         22.3,
         -48.424
       ],
       "blender_position": [
-        -133.705,
+        -138.005,
         50.524,
         19.34
       ],
       "blender_walk_pos": [
-        -133.705,
+        -138.005,
         50.524,
         19.34
       ]
@@ -10427,51 +10527,51 @@
       "east_portico_elevation_m": 5.14,
       "survey_outline_blender": [
         [
-          -169.5988,
+          -173.8988,
           34.0332
         ],
         [
-          -126.4335,
+          -130.7335,
           35.4904
         ],
         [
-          -126.5603,
+          -130.8603,
           38.4291
         ],
         [
-          -117.5655,
+          -121.8655,
           38.729
         ],
         [
-          -118.3713,
+          -122.6713,
           59.3616
         ],
         [
-          -131.8405,
+          -136.1405,
           58.9041
         ],
         [
-          -131.5956,
+          -135.8956,
           52.5401
         ],
         [
-          -136.6891,
+          -140.9891,
           52.3631
         ],
         [
-          -136.5461,
+          -140.8461,
           48.764
         ],
         [
-          -159.1774,
+          -163.4774,
           48.0067
         ],
         [
-          -159.5686,
+          -163.8686,
           58.1371
         ],
         [
-          -170.5331,
+          -174.8331,
           57.7718
         ]
       ],
@@ -10518,6 +10618,128 @@
           ]
         ],
         "height_source": "现模型移动后的旧科学馆下楼梯落脚和球场边缘碰撞"
+      },
+      "inner_corridors": {
+        "parapet_height_m": 1.08,
+        "floor_elevations_m": [
+          2.73,
+          5.14,
+          8.69,
+          12.24,
+          15.79
+        ],
+        "model_translation_xyz_m": [
+          9.794999999999998,
+          0,
+          -9.823999999999998
+        ],
+        "courtyard_edges": [
+          5,
+          6,
+          7,
+          8,
+          9
+        ],
+        "edge_coordinates_xz_m": [
+          [
+            [
+              -136.1405,
+              -58.9041
+            ],
+            [
+              -135.8956,
+              -52.5401
+            ]
+          ],
+          [
+            [
+              -135.8956,
+              -52.5401
+            ],
+            [
+              -140.9891,
+              -52.3631
+            ]
+          ],
+          [
+            [
+              -140.9891,
+              -52.3631
+            ],
+            [
+              -140.8461,
+              -48.764
+            ]
+          ],
+          [
+            [
+              -140.8461,
+              -48.764
+            ],
+            [
+              -163.4774,
+              -48.0067
+            ]
+          ],
+          [
+            [
+              -163.4774,
+              -48.0067
+            ],
+            [
+              -163.8686,
+              -58.1371
+            ]
+          ]
+        ],
+        "beam_height_m": 0.24,
+        "pier_width_m": 0.4,
+        "parapet_node": "旧科学馆 · 内廊半高红砖栏墙",
+        "west_lab_door_desk_offsets_m": [
+          {
+            "source_y_m": 34.52,
+            "translation_z_m": 0.66
+          },
+          {
+            "source_y_m": 32.43,
+            "translation_z_m": 0.18
+          }
+        ]
+      },
+      "west_stair_alignment": {
+        "building_shift_x_m": -4.3,
+        "toe_x_m": -188.054,
+        "wide_stair_toe_x_m": -188.054,
+        "previous_toe_x_m": -180.705,
+        "flight_top_x_m": -185.054,
+        "flight_top_elevation_m": 2.04,
+        "entry_wall_x_m": -174.626558,
+        "landing_x_m": -174.846558,
+        "center_z_m": -52.524,
+        "width_m": 4.3,
+        "low_elevation_m": 0.04,
+        "landing_elevation_m": 2.73,
+        "risers": 12,
+        "tread_run_m": 3.0,
+        "rise_m": 2.0,
+        "transition_platform_run_m": 0.35,
+        "transition_ramp_start_x_m": -184.704,
+        "transition_ramp_grade": 0.069998,
+        "stair_node": "旧科学馆 · 初中侧首层对齐楼梯"
+      },
+      "east_portico_connection": {
+        "entrance_x_m": -122.2684,
+        "fixed_yard_x_m": -117.88,
+        "width_m": 4.6,
+        "elevation_m": 5.14,
+        "model_node": "旧科学馆 · 二层正门接板",
+        "column_pad_width_m": 12.2,
+        "column_pad_depth_m": 3.18
+      },
+      "plaza_overlap_trimmed": true,
+      "west_stair_low_approach": {
+        "elevation_m": 0.04,
+        "clear_width_m": 4.3
       }
     },
     "senior_arts_gallery": {

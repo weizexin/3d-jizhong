@@ -380,6 +380,44 @@ function verifyArtsGalleries(routes) {
   console.log(`文科楼洞口与栏板探测 ${artsFixture.rays.length} 点`);
 }
 
+function verifyOldScienceCorridors(routes, corridor) {
+  const { walks, rays } = JSON.parse(readFileSync(new URL('./data/old-science-inner-corridors.json', import.meta.url), 'utf8'));
+  assert.equal(corridor.floor_elevations_m.length, 5);
+  assert(walks.length >= 5 && rays.filter(({ blocked }) => blocked).length >= 5
+    && rays.filter(({ blocked }) => !blocked).length >= 5, '旧科学馆内廊缺少逐层验收');
+  verifyNamedWalks(routes, '旧科学馆', walks);
+  for (const { name, points, blocked } of rays) {
+    assert(points.length === 2 && points.every(finiteTriplet) && typeof blocked === 'boolean', name);
+    const [origin, target] = points.map((point) => new Vector3(...point));
+    const delta = target.clone().sub(origin);
+    const hit = routes.physics.world.castRay(new RAPIER.Ray(origin, delta.clone().normalize()), delta.length(), true);
+    const label = hit ? routes.physics.getColliderName(hit.collider.handle) : null;
+    if (blocked ? !label?.includes('旧科学馆') : hit) {
+      routes.problems.push({ name, expected: blocked ? '半高红砖栏墙' : '栏墙上方敞开', points, label });
+    }
+  }
+  console.log(`旧科学馆内廊栏墙和开口探测 ${rays.length} 点`);
+}
+
+function verifyOldScienceStairAlignment(physics, alignment) {
+  const { toe_x_m: toe, wide_stair_toe_x_m: plazaToe, entry_wall_x_m: entry,
+    flight_top_x_m: flightTop, flight_top_elevation_m: flightElevation } = alignment;
+  assert([toe, plazaToe, entry, flightTop, flightElevation].every(Number.isFinite), '庆龄广场和旧科学馆梯口坐标缺失');
+  assert(Math.abs(toe - plazaToe) < 0.02, '旧科学馆和庆龄广场的下梯口未齐平');
+  assert(Math.abs(flightTop - toe - 3) < .05 && Math.abs(flightElevation - 2.04) < .05,
+    '旧科学馆短梯进深或高差偏离确认尺寸');
+  for (const [name, x, z] of [['旧科学馆', toe, -52.524], ['庆龄广场宽梯', plazaToe, -66]]) {
+    const approach = physics.raycastGroundY(x - .15, z, .5);
+    const firstStep = physics.raycastGroundY(x + .15, z, .5);
+    assert(approach !== null && Math.abs(approach - .04) < .06, `${name} 梯脚低坪标高 ${approach}`);
+    assert(firstStep !== null && Math.abs(firstStep - .22) < .05, `${name} 首级标高 ${firstStep}`);
+  }
+  const shortLanding = physics.raycastGroundY(flightTop + .12, -52.524, 2.4);
+  assert(shortLanding !== null && Math.abs(shortLanding - flightElevation) < .04, '旧科学馆短梯上缘缺少落脚面');
+  const top = physics.raycastGroundY(entry + .35, -52.524, 3);
+  assert(top !== null && Math.abs(top - 2.73) < .03, `旧科学馆一楼梯顶标高 ${top}`);
+}
+
 function verifyGradeOneRearStairs(routes, layout) {
   const heights = layout.floor_levels_m;
   assert.equal(heights.length, 3);
@@ -500,6 +538,9 @@ try {
   verifyBSeat(routes, landmarks);
   console.log(`男三 B 座路边入口检查结束，累计通过 ${routes.completed} 条`);
   verifyArtsGalleries(routes);
+  const oldScience = original.local_revision?.old_science_hall;
+  if (oldScience?.inner_corridors) verifyOldScienceCorridors(routes, oldScience.inner_corridors);
+  if (oldScience?.west_stair_alignment) verifyOldScienceStairAlignment(physics, oldScience.west_stair_alignment);
   if (gradeOneLayout) verifyGradeOneRearStairs(routes, gradeOneLayout);
   const classrooms = original.local_revision?.academy_classrooms?.grade_one;
   if (classrooms?.middle_ground_open_walks_xyz) {
