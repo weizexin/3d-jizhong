@@ -2,6 +2,7 @@ import type { CameraViewpoint, PlayerMode } from '../types';
 
 export interface CampusLink {
   view?: 'map';
+  contours?: boolean;
   place?: string;
   route?: string;
   camera?: CameraViewpoint;
@@ -28,6 +29,7 @@ export function readCampusLink(href: string): CampusLink {
   }
   return {
     view: searchParams.get('view') === 'map' ? 'map' : undefined,
+    contours: searchParams.get('contours') === '1',
     place: validId(searchParams.get('place')),
     route: validId(searchParams.get('route')),
     revision: validId(searchParams.get('rev')),
@@ -37,9 +39,10 @@ export function readCampusLink(href: string): CampusLink {
   };
 }
 
-export function campusHref({ view, place, route, camera, revision, walk, reverse }: CampusLink = {}): string {
+export function campusHref({ view, contours, place, route, camera, revision, walk, reverse }: CampusLink = {}): string {
   const url = new URL(window.location.pathname, window.location.origin);
   if (view) url.searchParams.set('view', view);
+  if (view === 'map' && contours) url.searchParams.set('contours', '1');
   if (place) url.searchParams.set('place', place);
   if (route) url.searchParams.set('route', route);
   if (route && reverse) url.searchParams.set('direction', 'reverse');

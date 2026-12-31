@@ -73,6 +73,7 @@ async function testMap(name, viewport) {
     assert(!requests.some((url) => url.includes('terrain_contours.json')));
     await page.getByRole('button', { name: '等高线', exact: true }).click();
     await page.getByText('等高距 5 米', { exact: true }).waitFor();
+    assert.equal(new URL(page.url()).searchParams.get('contours'), '1');
     await page.getByRole('button', { name: '步行导览' }).click();
     await page.getByRole('button', { name: /理科楼宽梯至男三广场/ }).click();
     await page.getByRole('link', { name: /理科楼侧梯脚/ }).waitFor();
@@ -80,10 +81,16 @@ async function testMap(name, viewport) {
     const walkUrl = new URL(await page.getByRole('link', { name: '从起点开始走' }).getAttribute('href'));
     assert.equal(walkUrl.searchParams.get('direction'), 'reverse');
     assert.equal(walkUrl.searchParams.get('walk'), '1');
+    assert.equal(walkUrl.searchParams.get('contours'), null);
+    await page.getByRole('button', { name: '分享路线' }).click();
+    dialog = page.getByRole('dialog', { name: '分享路线' });
+    assert.equal(await dialog.getByRole('textbox').inputValue(), page.url());
+    await dialog.getByRole('button', { name: '关闭分享' }).click();
     const guideUrl = page.url();
     await page.reload();
     assert.equal(await page.locator('.campus-flat-route-stops li a').first().innerText(), '男生三区上层广场');
     assert.equal(page.url(), guideUrl);
+    await page.getByText('等高距 5 米', { exact: true }).waitFor();
     await page.locator('.campus-flat-map-status').waitFor({ state: 'hidden' });
     assert(requests.some((url) => url.includes('minimap_bg.webp')));
     const forbidden = requests.filter((url) => /(?:\.glb(?:\.gz)?(?:\?|$)|PhysicsWorld|\/App-|\/assets-manifest|\/draco\/)/.test(url));
@@ -96,7 +103,7 @@ async function testMap(name, viewport) {
       assert(await page.getByRole('button', { name: '放大' }).isVisible());
       await page.screenshot({ path: resolve(output, '平面导览-横屏.png') });
     }
-    console.log(JSON.stringify({ name, searchReadyMs: searchReady, noThreeDRequests: true, cachedReload: true, searchAlias: true, share: true, contributionContext: true, routeDirection: true, onDemandContours: true }));
+    console.log(JSON.stringify({ name, searchReadyMs: searchReady, noThreeDRequests: true, cachedReload: true, searchAlias: true, share: true, contributionContext: true, routeDirection: true, onDemandContours: true, sharedContours: true }));
     return walkUrl;
   } finally {
     await context.close();

@@ -30,8 +30,9 @@ const revisions: Record<string, { version: string; text: string }> = {
   grade_two: { version: 'v26', text: '完善首层格栅、悬檐和转角通道，补出青少年邮局。' },
   gate_paifang: { version: 'v25', text: '从中山广场望向校园牌坊的机位用于启动封面。' },
   xiaoyoumei_art_museum: { version: 'v24', text: '补了圆馆临湖侧门三级台阶和右折木栈道。' },
-  science_courts: { version: 'v23', text: '重铺三片篮球场和一块长排球坪，保留两套排球线。' },
-  upper_plaza: { version: 'v26', text: '修整宽梯南侧坡肩，复测通往上层广场的台阶和休息平台。' },
+  science_courts: { version: 'v27', text: '三片篮球场和长排球场共用连续水泥坪，场间补刷涂层。' },
+  upper_plaza: { version: 'v27', text: '修整宽梯两侧山坡，保留上层广场与宽梯接道。' },
+  terrace_stairs: { version: 'v27', text: '参照等高线重整两侧草坡，保留六跑五平台与中央花坛。' },
 };
 
 function guideView(guide: WalkingGuide, index: number, reverse: boolean): CameraViewpoint {
@@ -78,7 +79,7 @@ export default function CampusMap() {
   const [background, setBackground] = useState(backgroundWebP);
   const [mapStatus, setMapStatus] = useState<'loading' | 'ready' | 'error'>('loading');
   const [query, setQuery] = useState('');
-  const [contoursEnabled, setContoursEnabled] = useState(false);
+  const [contoursEnabled, setContoursEnabled] = useState(initial.contours ?? false);
   const [contours, setContours] = useState<TerrainContours | null>(null);
   const [contoursError, setContoursError] = useState(false);
   const [reverse, setReverse] = useState(initial.reverse ?? false);
@@ -107,9 +108,9 @@ export default function CampusMap() {
   const step = (scale: number) => setView((current) => ({ ...current, zoom: keepWithin(current.zoom * scale, 1, 12) }));
 
   useEffect(() => {
-    const href = campusHref({ view: 'map', place: selected?.id, route: guide?.id, reverse });
+    const href = campusHref({ view: 'map', place: selected?.id, route: guide?.id, reverse, contours: contoursEnabled });
     if (href !== window.location.href) window.history.replaceState(null, '', href);
-  }, [guide, reverse, selected]);
+  }, [contoursEnabled, guide, reverse, selected]);
 
   useEffect(() => {
     if (!contoursEnabled || contours) return;
@@ -300,7 +301,7 @@ export default function CampusMap() {
             </button>
           </div>
           {contoursEnabled || contoursError ? (
-            <p className="campus-flat-contour-caption" role="status">
+            <p className="campus-flat-contour-caption" role="status" title={contours?.source}>
               {contoursError ? '等高线暂时不可用' : contours ? `等高距 ${contours.interval} 米` : '正在加载等高线…'}
             </p>
           ) : null}
@@ -336,7 +337,7 @@ export default function CampusMap() {
                       <a className="atlas-button atlas-primary-button" href={campusHref({ place: selected.id })}>
                         <Compass size={17} aria-hidden="true" /> 查看机位
                       </a>
-                      <ShareCampusLink label="分享地点" href={() => campusHref({ view: 'map', place: selected.id })} />
+                      <ShareCampusLink label="分享地点" href={() => campusHref({ view: 'map', place: selected.id, contours: contoursEnabled })} />
                       <button type="button" className="atlas-button" onClick={() => setDialog('contribution')} aria-haspopup="dialog">
                         <ImagePlus size={17} aria-hidden="true" /> 补充资料
                       </button>
@@ -386,7 +387,7 @@ export default function CampusMap() {
                         })}>从起点开始走</a>
                       ) : null}
                       <button type="button" className="atlas-button" onClick={() => setReverse(!reverse)}>反向查看</button>
-                      <ShareCampusLink label="分享路线" href={() => campusHref({ view: 'map', route: guide.id, reverse })} />
+                      <ShareCampusLink label="分享路线" href={() => campusHref({ view: 'map', route: guide.id, reverse, contours: contoursEnabled })} />
                     </div>
                   </section>
                 ) : null}

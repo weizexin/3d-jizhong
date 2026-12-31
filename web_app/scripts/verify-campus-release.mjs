@@ -10,7 +10,7 @@ import { verifyRearAnnexWallAlignment } from './verify-grade-one-rear-axis.mjs';
 
 const require = createRequire(import.meta.url);
 const RAPIER = require('@dimforge/rapier3d-compat');
-const { BufferAttribute, BufferGeometry, Group, Matrix4, Mesh, MeshBasicMaterial, Quaternion, Vector3 } = require('three');
+const { Box3, BufferAttribute, BufferGeometry, Group, Matrix4, Mesh, MeshBasicMaterial, Quaternion, Vector3 } = require('three');
 const { build } = createRequire(import.meta.resolve('vite'))('esbuild');
 const physicsModule = { exports: {} };
 // 复用上线的胶囊和落点参数，兼容不内置 TypeScript 支持的 Node 22。
@@ -331,6 +331,77 @@ function verifyNamedWalks(routes, area, walks) {
     checkedNames.add(name);
     routes.both(`${area} ${name}`, points, { tolerance });
   }
+}
+
+function verifyGroundSurfaces(physics, draco, groups) {
+  const locations = groups.flatMap(({ points }) => points);
+  assert(locations.every(finiteTriplet), '地表验收坐标无效');
+  const visible = new RAPIER.World({ x: 0, y: 0, z: 0 });
+  const names = new Map();
+  try {
+    for (const name of ['zone_01_heritage_core', 'zone_02_campus_modern', 'academies_v50']) {
+      const { gltf, bin } = readGlb(resolve(assets, 'zones', name + '.glb'));
+      visitSceneNodes(gltf, (node, transform) => {
+        const label = node.extras?.source_object ?? node.name ?? '';
+        if (name !== 'academies_v50' && replacedCampusNodes.test(label)) return false;
+        for (const primitive of gltf.meshes?.[node.mesh]?.primitives ?? []) {
+          const accessor = gltf.accessors[primitive.attributes.POSITION];
+          if (accessor.min && accessor.max) {
+            const bounds = new Box3(new Vector3(...accessor.min), new Vector3(...accessor.max)).applyMatrix4(transform);
+            if (!locations.some(([x, , z]) => x >= bounds.min.x - .001 && x <= bounds.max.x + .001 &&
+                z >= bounds.min.z - .001 && z <= bounds.max.z + .001)) continue;
+          }
+          const { positions, indices } = decodePrimitive(draco, gltf, bin, primitive);
+          const point = new Vector3();
+          for (let i = 0; i < positions.length; i += 3) {
+            point.fromArray(positions, i).applyMatrix4(transform).toArray(positions, i);
+          }
+          const surface = visible.createCollider(RAPIER.ColliderDesc.trimesh(positions, indices));
+          names.set(surface.handle, label);
+        }
+      });
+    }
+    visible.step();
+    for (const { name, points, tolerance, headroom = 10 } of groups) {
+      assert(points.length > 0, name + '缺少取样');
+      for (const [x, y, z] of points) {
+        const start = y + headroom;
+        const hit = visible.castRay(new RAPIER.Ray({ x, y: start, z }, { x: 0, y: -1, z: 0 }), headroom + 2, true);
+        const visual = hit && start - hit.timeOfImpact;
+        const ground = physics.raycastGroundY(x, z, start, headroom + 2);
+        assert(visual !== null && Math.abs(visual - y) <= tolerance &&
+          ground !== null && Math.abs(ground - y) <= tolerance &&
+          Math.abs(visual - ground) <= tolerance,
+        `${name} 表面高差 X${x} Z${z} 目标${y} 可见${visual} 碰撞${ground} ${hit && names.get(hit.collider.handle)}`);
+      }
+      console.log(`${name}可见面与碰撞面 ${points.length} 点通过`);
+    }
+  } finally {
+    visible.free();
+  }
+}
+
+function hillsideSurfaceGroups(physics, hillside) {
+  const { section_profiles: sections, protected_points: protectedPoints } = hillside;
+  assert(sections.length >= 4 && protectedPoints.length >= 4, '宽梯整坡缺少两侧断面或周边保护点');
+  for (const { name, position: [x, y, z] } of protectedPoints) {
+    const ground = physics.raycastGroundY(x, z, y + 0.3, 0.6);
+    assert(ground !== null && Math.abs(ground - y) < 0.06, `宽梯周边 ${name} 地面标高变化`);
+  }
+  return sections.map(({ offset_m: offset, course, grade_range_percent: [min, max] }) => {
+    assert(course.length >= 8 && min >= 0 && max > min, '宽梯断面缺少顺坡取样或坡度范围');
+    let previous;
+    for (const [x, y, z] of course) {
+      const current = [x, physics.raycastGroundY(x, z, y + 10, 12), z];
+      assert(current[1] !== null, `宽梯坡面 ${offset} 缺少碰撞地面`);
+      if (previous) {
+        const grade = (previous[1] - current[1]) / horizontalDistance(previous, current) * 100;
+        assert(grade >= min - 1 && grade <= max + 1, `宽梯坡面 ${offset} 坡度 ${grade}% 超出验收范围`);
+      }
+      previous = current;
+    }
+    return { name: `宽梯坡面偏移 ${offset} 米`, points: course, tolerance: 0.08, headroom: 22 };
+  });
 }
 
 function scienceRoofRidge(draco) {
@@ -741,6 +812,22 @@ try {
     assert.equal(frontStairWalks.length, 6, '高一前梯缺少两侧各层及贯通走测');
     verifyNamedWalks(routes, '高一前侧楼梯', frontStairWalks);
   }
+  const hillside = original.road_rework_stage.north_terrace_and_stairs.hillside;
+  const surfaceGroups = hillside ? hillsideSurfaceGroups(physics, hillside) : [];
+  if (original.local_revision?.pool_west_road_v27) {
+    const poolRoad = JSON.parse(readFileSync(new URL('./data/pool-west-road-walks.json', import.meta.url)));
+    verifyNamedWalks(routes, '泳池西侧校道', poolRoad.walks);
+    surfaceGroups.push({ name: '庆龄堂后校道', points: poolRoad.paved_checks_xyz_m, tolerance: 0.065, headroom: 2 });
+  }
+  const scienceCourtApron = original.local_revision?.old_science_shared_court_apron_v27;
+  if (scienceCourtApron) {
+    assert.equal(scienceCourtApron.basketball_courts, 3);
+    assert.equal(scienceCourtApron.basketball_hoops, 6);
+    assert.equal(scienceCourtApron.volleyball_lanes_on_shared_apron, 2);
+    verifyNamedWalks(routes, '旧科学馆共用球场', scienceCourtApron.walks);
+    surfaceGroups.push({ name: '旧科学馆共用球场', points: scienceCourtApron.paving_probes, tolerance: 0.015, headroom: 1 });
+  }
+  if (surfaceGroups.length) verifyGroundSurfaces(physics, draco, surfaceGroups);
   assert.deepEqual(routes.problems, [], '走线或结构探测未通过');
   console.log(`角色胶囊走测通过 ${routes.completed} 条`);
 } finally {
