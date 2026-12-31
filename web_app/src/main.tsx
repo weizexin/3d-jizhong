@@ -1,10 +1,12 @@
 import ReactDOM from 'react-dom/client';
 import { lazy, Suspense } from 'react';
+import { resolveAssetUrl } from './engine/assetUrl';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { readCampusLink } from './utils/campusLink';
 import './index.css';
 
-const Campus = readCampusLink(window.location.href).view === 'map'
+const isMap = readCampusLink(window.location.href).view === 'map';
+const Campus = isMap
   ? lazy(() => import('./components/CampusMap'))
   : lazy(() => import('./App'));
 
@@ -20,3 +22,17 @@ ReactDOM.createRoot(rootElement).render(
     </Suspense>
   </ErrorBoundary>,
 );
+
+
+function countPageView(): void {
+  if (document.visibilityState !== 'visible') return;
+  document.removeEventListener('visibilitychange', countPageView);
+  const url = resolveAssetUrl(isMap ? 'api/visits?view=map' : 'api/visits?view=3d');
+  void fetch(url, { method: 'POST', credentials: 'omit', keepalive: true, cache: 'no-store' })
+    .catch(() => {});
+}
+
+if (import.meta.env.PROD) {
+  document.addEventListener('visibilitychange', countPageView);
+  countPageView();
+}

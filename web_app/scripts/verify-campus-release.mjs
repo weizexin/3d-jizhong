@@ -832,8 +832,27 @@ try {
     const entrance = landmarks.get('shouping_park_entrance');
     assert.deepEqual(entrance.walk_pos, park.route_xyz_m[park.entry_stop_index], '公园入口需与实际导览停车点对齐');
     assert(park.park_outline_xz_m.length >= 4 && park.approach_width_m >= 2, '公园范围或侧边接道缺失');
+    if (park.approach_side === 'left_from_gate') {
+      assert.equal(park.flights_each, 2, '公园入口左右梯各为两跑');
+      assert(park.width_each_m >= 2.5 && park.walks.length === 3, '公园入口左右梯应分别走测');
+      const leftX = park.walks[0].points_xyz_m[5][0];
+      const rightX = park.walks[1].points_xyz_m[5][0];
+      assert(leftX < entrance.walk_pos[0] && entrance.walk_pos[0] < rightX,
+        '入口题字石和两条梯线应保持左右分立');
+      assert.deepEqual(park.walks[0].points_xyz_m.at(-1), park.walks[1].points_xyz_m.at(-1),
+        '入口左右梯须接同一个上平台');
+      assert.deepEqual(park.walks[2].points_xyz_m[1], park.walks[0].points_xyz_m.at(-1),
+        '上平台需能横过两条梯线');
+    }
     verifyNamedWalks(routes, '寿屏公园入口', park.walks);
     surfaceGroups.push({ name: '逸仙堂旁寿屏公园接道与石阶', points: park.visual_height_probes, tolerance: 0.075, headroom: 2 });
+  }
+  const yixian = original.local_revision?.yixian_front_v29;
+  if (yixian) {
+    assert.equal(yixian.walks.length, 6, '逸仙堂回折阶每侧三条测线');
+    verifyNamedWalks(routes, '逸仙堂双折石阶', yixian.walks);
+    surfaceGroups.push({ name: '逸仙堂石阶与折返平台', points: yixian.paved_checks_xyz_m,
+      tolerance: 0.035, headroom: 0.8 });
   }
   const blue = original.local_revision?.planetarium_blue_court_groups_v28;
   if (blue) {

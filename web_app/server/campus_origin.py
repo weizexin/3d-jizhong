@@ -13,6 +13,7 @@ import os
 from pathlib import Path
 import re
 import shutil
+import sqlite3
 from tempfile import TemporaryDirectory
 from threading import BoundedSemaphore, Lock
 import time
@@ -22,9 +23,14 @@ from contribution_store import (
     ContributionStore, PHOTO_LIMIT, SubmissionError, image_format, sync_directory, write_json,
 )
 
+from visit_counts import VIEWS, VisitCounts
+
 
 MOUNT = "/project/3d-jizhong"
 API_ROOTS = ("/api/contributions", MOUNT + "/api/contributions", "/contributions")
+VISIT_PATHS = ("/api/visits", MOUNT + "/api/visits")
+BUSY_RESPONSE = (b"HTTP/1.0 503 Service Unavailable\r\nConnection: close\r\n"
+                 b"Cache-Control: no-store\r\nRetry-After: 2\r\nContent-Length: 0\r\n\r\n")
 PUBLIC_ORIGINS = (
     "https://campus.bi1wjd.tech",
     "https://bi1wjd-imini-series.tail467cc3.ts.net:10000",
@@ -47,28 +53,72 @@ RANGE = re.compile(r"bytes=([0-9]{0,20})-([0-9]{0,20})")
 CHUNK_SIZE = 64 * 1024
 
 
+class MinuteLimits:
+    def __init__(self, per_client, total):
+        self.per_client = per_client
+        self.total = total
+        self.lock = Lock()
+        self.clients = OrderedDict()
+        self.recent = deque()
+
+    @staticmethod
+    def expire(bucket, now):
+        while bucket and now - bucket[0] >= 60:
+            bucket.popleft()
+
+    def check(self, client):
+        with self.lock:
+            now = time.monotonic()
+            self.expire(self.recent, now)
+            if len(self.recent) >= self.total:
+                raise SubmissionError(429, "操作次数过多，请稍后重试。")
+            personal = self.clients.setdefault(client, deque())
+            self.expire(personal, now)
+            if len(personal) >= self.per_client:
+                raise SubmissionError(429, "操作次数过多，请稍后重试。")
+            personal.append(now)
+            self.recent.append(now)
+            self.clients.move_to_end(client)
+            if len(self.clients) > 2048:
+                self.clients.popitem(last=False)
+
+
 class CampusServer(ThreadingHTTPServer):
+    request_queue_size = 128
+
     def __init__(self, address, root, state, origins):
         self.root = root
         self.store = ContributionStore(state)
+        self.visits = VisitCounts(state)
         self.origins = set(origins)
+        self.connections = BoundedSemaphore(128)
         self.concurrent_writes = BoundedSemaphore(12)
-        self.create_lock = Lock()
-        self.recent_creates = OrderedDict()
+        self.concurrent_visits = BoundedSemaphore(8)
+        self.creation_limits = MinuteLimits(per_client=12, total=180)
+        self.visit_limits = MinuteLimits(per_client=120, total=3600)
         super().__init__(address, CampusHandler)
 
-    def check_creation_rate(self, ip):
-        with self.create_lock:
-            now = time.monotonic()
-            bucket = self.recent_creates.setdefault(ip, deque())
-            while bucket and now - bucket[0] >= 60:
-                bucket.popleft()
-            if len(bucket) >= 12:
-                raise SubmissionError(429, "提交次数过多，请稍后重试。")
-            bucket.append(now)
-            self.recent_creates.move_to_end(ip)
-            if len(self.recent_creates) > 1024:
-                self.recent_creates.popitem(last=False)
+    def process_request(self, request, client_address):
+        if not self.connections.acquire(blocking=False):
+            try:
+                request.settimeout(.15)
+                request.sendall(BUSY_RESPONSE)
+            except OSError:
+                pass
+            finally:
+                self.shutdown_request(request)
+            return
+        try:
+            super().process_request(request, client_address)
+        except Exception:
+            self.connections.release()
+            raise
+
+    def process_request_thread(self, request, client_address):
+        try:
+            super().process_request_thread(request, client_address)
+        finally:
+            self.connections.release()
 
 
 class CampusHandler(BaseHTTPRequestHandler):
@@ -78,6 +128,18 @@ class CampusHandler(BaseHTTPRequestHandler):
     def setup(self):
         self.request.settimeout(30)
         super().setup()
+
+    def end_headers(self):
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Referrer-Policy", "strict-origin-when-cross-origin")
+        self.send_header("X-Frame-Options", "DENY")
+        self.send_header("Content-Security-Policy", "frame-ancestors 'none'; object-src 'none'; base-uri 'self'; form-action 'self'")
+        super().end_headers()
+
+    def log_request(self, code="-", size="-"):
+        if getattr(self, "path", "").partition("?")[0] in VISIT_PATHS:
+            return
+        super().log_request(code, size)
 
     def do_GET(self):
         self.handle_read(send_body=True)
@@ -116,14 +178,20 @@ class CampusHandler(BaseHTTPRequestHandler):
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Cache-Control", "no-store")
         self.send_header("Content-Length", str(len(body)))
-        self.send_header("X-Content-Type-Options", "nosniff")
         self.end_headers()
         if self.command != "HEAD":
             self.wfile.write(body)
 
-    def validate_origin(self):
-        origin = self.headers.get("Origin")
-        if origin is None or origin in self.server.origins:
+    def validate_origin(self, *, required=False):
+        origins = self.headers.get_all("Origin", [])
+        if len(origins) > 1 or self.headers.get("Sec-Fetch-Site") in ("cross-site", "same-site"):
+            raise SubmissionError(403, "请从校园网页发起操作。")
+        if not origins:
+            if required:
+                raise SubmissionError(403, "请从校园网页发起操作。")
+            return
+        origin = origins[0]
+        if origin in self.server.origins:
             return
         try:
             parsed = urlsplit(origin)
@@ -183,7 +251,11 @@ class CampusHandler(BaseHTTPRequestHandler):
 
     def handle_write(self):
         try:
-            suffix = self.api_suffix(self.pathname())
+            path = self.pathname()
+            if path in VISIT_PATHS:
+                self.handle_visit()
+                return
+            suffix = self.api_suffix(path)
             if suffix is None:
                 raise SubmissionError(404, "找不到这个提交入口。")
             self.validate_origin()
@@ -207,10 +279,33 @@ class CampusHandler(BaseHTTPRequestHandler):
         except (TimeoutError, BrokenPipeError, ConnectionResetError):
             return
 
+    def handle_visit(self):
+        if self.command != "POST":
+            raise SubmissionError(405, "这个入口仅接收页面访问计数。")
+        self.validate_origin(required=True)
+        self.content_length(0, optional=True, message="访问计数无需请求正文。")
+        query = urlsplit(self.path).query
+        view = query.removeprefix("view=")
+        if view not in VIEWS or query != f"view={view}":
+            raise SubmissionError(400, "页面类型有误。")
+        self.server.visit_limits.check(self.client_ip())
+        if not self.server.concurrent_visits.acquire(blocking=False):
+            raise SubmissionError(503, "访问计数暂时繁忙。")
+        try:
+            self.server.visits.record(view)
+        except (sqlite3.Error, OSError):
+            self.log_error("Could not persist campus visit count")
+            raise SubmissionError(503, "访问计数暂时不可用。") from None
+        finally:
+            self.server.concurrent_visits.release()
+        self.send_response(204)
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+
     def dispatch_write(self, suffix):
         store = self.server.store
         if suffix in ("", "/") and self.command == "POST":
-            self.server.check_creation_rate(self.client_ip())
+            self.server.creation_limits.check(self.client_ip())
             return 201, store.create(self.json_body())
         match = REQUEST.fullmatch(suffix)
         if not match:
@@ -293,7 +388,7 @@ class CampusHandler(BaseHTTPRequestHandler):
     def handle_read(self, *, send_body):
         try:
             path = self.pathname()
-            if self.api_suffix(path) is not None:
+            if self.api_suffix(path) is not None or path in VISIT_PATHS:
                 self.send_json(404, {"error": "找不到这个页面。"})
                 return
             if path == MOUNT:
@@ -366,7 +461,6 @@ class CampusHandler(BaseHTTPRequestHandler):
         self.send_header("Accept-Ranges", "bytes")
         self.send_header("ETag", etag)
         self.send_header("Last-Modified", last_modified)
-        self.send_header("X-Content-Type-Options", "nosniff")
         if status == 206:
             self.send_header("Content-Range", f"bytes {start}-{end}/{size}")
         self.end_headers()

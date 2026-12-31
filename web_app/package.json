@@ -15,7 +15,8 @@
     "typecheck": "tsc --noEmit",
     "verify:release": "node scripts/verify-campus-release.mjs",
     "verify:ui": "node scripts/verify-campus-ui.mjs",
-    "verify:contributions": "python3 scripts/verify-campus-contributions.py"
+    "verify:contributions": "python3 scripts/verify-campus-contributions.py",
+    "verify:visits": "python3 scripts/verify-campus-visits.py"
   },
   "dependencies": {
     "@dimforge/rapier3d-compat": "^0.19.3",

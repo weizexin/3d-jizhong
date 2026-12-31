@@ -27,6 +27,14 @@ const browser = await chromium.launch({
   args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--disable-dev-shm-usage'],
 });
 
+function visitResponse(page, view) {
+  return page.waitForResponse((response) => {
+    const url = new URL(response.url());
+    return url.pathname.endsWith('/api/visits') && url.search === `?view=${view}`
+      && response.request().method() === 'POST';
+  });
+}
+
 async function testMap(name, viewport) {
   const isMobile = viewport === mobile;
   const context = await browser.newContext({ viewport, isMobile, hasTouch: isMobile });
@@ -45,7 +53,11 @@ async function testMap(name, viewport) {
   page.on('pageerror', (error) => errors.push(error.message));
   try {
     const openedAt = performance.now();
+    const counted = visitResponse(page, 'map');
     await page.goto(new URL(isMobile ? '/project/3d-jizhong/?view=map' : '?view=map', origin).href);
+    const receipt = await counted;
+    assert.equal(receipt.status(), 204);
+    assert.equal(new URL(receipt.url()).pathname, isMobile ? '/project/3d-jizhong/api/visits' : '/api/visits');
     await page.getByRole('heading', { name: '漫游纪中' }).waitFor();
     const search = page.getByRole('searchbox', { name: '搜索地点' });
     const searchReady = Math.round(performance.now() - openedAt);
@@ -131,7 +143,7 @@ try {
     await park.getByRole('button', { name: '男生宿舍二区（18 栋）', exact: true }).click();
     assert.equal(new URL(park.url()).searchParams.get('place'), 'boys_dorm_two');
     await park.getByRole('button', { name: '步行导览' }).click();
-    await park.getByRole('button', { name: /逸仙堂侧边到寿屏公园/ }).click();
+    await park.getByRole('button', { name: /逸仙堂(?:左侧|侧边)到寿屏公园/ }).click();
     await park.getByRole('link', { name: /寿屏公园入口/ }).waitFor();
     const portal = new URL(await park.getByRole('link', { name: '从起点开始走' }).getAttribute('href'));
     assert.equal(portal.searchParams.get('route'), 'shouping-park-entry');
@@ -152,7 +164,9 @@ try {
     link.searchParams.set('mode', 'orbit');
     const errors = [];
     page.on('pageerror', (error) => errors.push(error.message));
+    const counted = visitResponse(page, '3d');
     await page.goto(link.href, { waitUntil: 'domcontentloaded' });
+    assert.equal((await counted).status(), 204);
     const settings = page.getByRole('button', { name: '场景设置', exact: true });
     await settings.waitFor({ timeout: 90000 });
     await page.getByRole('heading', { name: '校门牌坊' }).waitFor();

@@ -56,13 +56,15 @@ function getGuides(data) {
   const park = data.local_revision.shouping_park_access_v28;
   if (park) guides.push({
     id: 'shouping-park-entry',
-    name: '逸仙堂侧边到寿屏公园',
-    note: '从逸仙堂侧边绕到后山口，再沿模型中的石阶上坡。',
+    name: park.approach_side === 'left_from_gate' ? '逸仙堂左侧到寿屏公园' : '逸仙堂侧边到寿屏公园',
+    note: park.approach_side === 'left_from_gate'
+      ? '面向逸仙堂，从左侧石铺台坪进入。题字石两侧的石阶都通往上方平台。'
+      : '从逸仙堂侧边绕到后山口，再沿模型中的石阶上坡。',
     points: park.route_xyz_m,
     stops: [
       { index: 0, name: '逸仙堂侧边' },
       { index: park.entry_stop_index, name: '寿屏公园入口' },
-      { index: park.route_xyz_m.length - 1, name: '山径亭台前' },
+      { index: park.route_xyz_m.length - 1, name: park.upper_stop_name ?? '山径亭台前' },
     ],
   });
   return guides;
