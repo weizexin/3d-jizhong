@@ -509,6 +509,41 @@ function verifyBridgehead(routes, link) {
   }
 }
 
+function verifyRepairedRoadTerrain(routes, repair) {
+  for (const { name, stations_xz_m, min_y, max_y, max_grade, surface } of repair.road_sections) {
+    const points = stations_xz_m.map(([x, z]) => {
+      const top = max_y + 6;
+      const ray = new RAPIER.Ray({ x, y: top, z }, { x: 0, y: -1, z: 0 });
+      const hit = routes.physics.world.castRay(ray, top - min_y, true);
+      assert(hit && routes.physics.getColliderName(hit.collider.handle)?.includes(surface),
+        `${name} 主路缺少裸露碰撞 ${x}, ${z}`);
+      const y = top - hit.timeOfImpact;
+      assert(y <= max_y, `${name} 路面标高异常 ${x}, ${y}, ${z}`);
+      return [x, y, z];
+    });
+    if (max_grade !== undefined) {
+      for (let i = 1; i < points.length; i += 1) {
+        const before = points[i - 1];
+        const after = points[i];
+        assert(Math.abs(after[1] - before[1]) <= max_grade * horizontalDistance(before, after) + 0.015,
+          `${name} 相邻路段标高突变 ${before} → ${after}`);
+      }
+    }
+    routes.both(name, points, { tolerance: 0.19 });
+  }
+
+  for (const { name, xz_m: [x, z], min_y, max_y } of repair.surface_probes) {
+    const y = routes.physics.raycastGroundY(x, z, max_y + 1);
+    assert(y !== null && min_y <= y && y <= max_y, `${name} 地表标高异常 ${x}, ${y}, ${z}`);
+  }
+  const { gltf } = readGlb(resolve(assets, 'zones/zone_02_campus_modern.glb'));
+  visitSceneNodes(gltf, (node) => {
+    const name = node.extras?.source_object ?? node.name ?? '';
+    assert(!repair.removed_parking_nodes.includes(name), `高一学堂旁残留停车资产 ${name}`);
+  });
+  console.log(`校道路面和地表修补探测 ${repair.road_sections.length} 条道路、${repair.surface_probes.length} 个地表点`);
+}
+
 console.log(`验收目录 ${release}`);
 verifyAssets();
 const data = verifyLandmarkData();
@@ -566,6 +601,11 @@ try {
   verifyWoodenWalk(routes, links.lanxi_art_boardwalk);
   console.log(`兰溪湖木栈道检查结束，累计通过 ${routes.completed} 条`);
   verifyBridgehead(routes, links.zhuangyuan_bridgehead);
+  if (original.local_revision?.road_terrain_connections_v21) {
+    verifyRepairedRoadTerrain(routes, original.local_revision.road_terrain_connections_v21);
+    const brickPathWalks = JSON.parse(readFileSync(new URL('./data/grade-one-brick-path-walks.json', import.meta.url)));
+    verifyNamedWalks(routes, '高一红砖路', brickPathWalks);
+  }
   assert.deepEqual(routes.problems, [], '走线或结构探测未通过');
   console.log(`角色胶囊走测通过 ${routes.completed} 条`);
 } finally {

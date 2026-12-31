@@ -1510,7 +1510,9 @@ async function main() {
       const node = nodes[nodeIdx];
       const worldMat = mat4Multiply(parentMat, mat4FromNode(node));
       const srcName = node.extras?.source_object ?? '';
-      const preserveInMacro = srcName === '中山广场 · 分缝石铺与甬道';
+      const preserveInMacro = srcName === '中山广场 · 分缝石铺与甬道'
+        || srcName === '男三区球场 · 场缘缝隙修补'
+        || srcName === '高一学堂 · 状元桥至西门红砖路';
 
       if (src.filterLegacy && LEGACY_ACADEMIES_RE.test(srcName)) {
         srcVisualDroppedLegacy += 1;
