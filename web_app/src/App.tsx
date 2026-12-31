@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { ContributionModal } from './components/ContributionModal';
 import { CampusRecovery } from './components/ErrorBoundary';
 import { FloatingLabels } from './components/FloatingLabels';
 import { LandmarkCard } from './components/LandmarkCard';
@@ -17,6 +18,7 @@ import type { WalkStatus } from './types';
 export default function App() {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const [contextLost, setContextLost] = useState(false);
+  const [contributionOpen, setContributionOpen] = useState(false);
   const phase = useAppStore((state) => state.phase);
   const toast = useAppStore((state) => state.toast);
   const engine = useAppStore((state) => state.engine);
@@ -83,7 +85,11 @@ export default function App() {
   }, [engine, selectedLandmark]);
 
   useEffect(() => {
-    if (phase !== 'ready' || engine?.isMobile || contextLost) return;
+    engine?.setUiInputBlocked(contributionOpen);
+  }, [engine, contributionOpen]);
+
+  useEffect(() => {
+    if (phase !== 'ready' || engine?.isMobile || contextLost || contributionOpen) return;
 
     const handleShortcut = (event: KeyboardEvent) => {
       if (event.repeat || event.isComposing || event.defaultPrevented ||
@@ -112,7 +118,7 @@ export default function App() {
 
     window.addEventListener('keydown', handleShortcut);
     return () => window.removeEventListener('keydown', handleShortcut);
-  }, [engine, phase, contextLost]);
+  }, [engine, phase, contextLost, contributionOpen]);
 
   useEffect(() => {
     if (!toast) return;
@@ -129,7 +135,7 @@ export default function App() {
       {phase === 'ready' ? (
         <>
           <FloatingLabels />
-          <TopBar />
+          <TopBar onOpenContribution={() => setContributionOpen(true)} />
           <LandmarkSidebar />
           <LandmarkCard />
           <Minimap />
@@ -139,6 +145,12 @@ export default function App() {
           <PhotoFrameModal />
         </>
       ) : null}
+
+      <ContributionModal
+        open={contributionOpen}
+        initialLocation={selectedLandmark?.name ?? ''}
+        onClose={() => setContributionOpen(false)}
+      />
 
       <LoadingScreen />
 

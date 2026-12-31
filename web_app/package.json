@@ -3,7 +3,7 @@
   "private": true,
   "version": "1.0.0",
   "type": "module",
-  "description": "中山纪念中学 · 翠亨 3D 校园漫游（Three.js + Rapier 开放世界）",
+  "description": "中山纪念中学 · 3D 校园漫游（Three.js + Rapier 开放世界）",
   "scripts": {
     "postinstall": "node scripts/copy-draco.mjs",
     "predev": "node scripts/copy-draco.mjs",

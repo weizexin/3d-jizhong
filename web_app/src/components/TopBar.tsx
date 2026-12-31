@@ -1,4 +1,4 @@
-import { Check, Eye, EyeOff, Map, MapPinned, Moon, Search, SlidersHorizontal, Sun, Sunrise, Sunset, Volume2, VolumeX, X } from 'lucide-react';
+import { Check, Eye, EyeOff, ImagePlus, Map, MapPinned, Moon, Search, SlidersHorizontal, Sun, Sunrise, Sunset, Volume2, VolumeX, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { ZONE_ORDER, ZONE_SHORT_LABELS } from '../constants';
 import { TIME_OF_DAY_ORDER, TIME_OF_DAY_PRESETS } from '../engine/timeOfDay';
@@ -115,7 +115,7 @@ function ViewSettings({ onClose }: { onClose: () => void }) {
   );
 }
 
-export function TopBar() {
+export function TopBar({ onOpenContribution }: { onOpenContribution: () => void }) {
   const landmarkPanel = useAppStore((state) => state.landmarkPanel);
   const setLandmarkPanel = useAppStore((state) => state.setLandmarkPanel);
   const showMap = useAppStore((state) => state.showMap);
@@ -144,7 +144,7 @@ export function TopBar() {
           <span className="atlas-brand-mark"><MapPinned size={21} aria-hidden="true" /></span>
           <div>
             <h1>中山纪念中学</h1>
-            <p>翠亨校本部 · 3D 校园地图</p>
+            <p>3D 校园地图</p>
           </div>
         </div>
         <nav className="atlas-tools" aria-label="校园地图工具">
@@ -160,6 +160,12 @@ export function TopBar() {
           <button type="button" className="atlas-button" aria-label="地标标签" aria-pressed={showLabels}
             title={showLabels ? '隐藏地标标签' : '显示地标标签'} onClick={toggleLabels}>
             <LabelIcon size={17} aria-hidden="true" /> <span>标签</span>
+          </button>
+          <button type="button" className="atlas-button atlas-contribution-entry" aria-haspopup="dialog" aria-label="补充资料" onClick={() => {
+            setSettingsOpen(false);
+            onOpenContribution();
+          }}>
+            <ImagePlus size={17} aria-hidden="true" /> <span>补充资料</span>
           </button>
           <button ref={settingsButtonRef} type="button" className="atlas-button" aria-label="场景设置" aria-expanded={settingsOpen} aria-controls={settingsOpen ? 'atlas-view-settings' : undefined} onClick={() => {
             if (settingsOpen) {

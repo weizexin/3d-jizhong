@@ -191,6 +191,7 @@ export class WorldEngine {
 
   private rafId = 0;
   private contextLost = false;
+  private uiInputBlocked = false;
   private lastTime = 0;
   private elapsed = 0;
   private disposed = false;
@@ -1111,7 +1112,7 @@ export class WorldEngine {
     this.resizeObserver = new ResizeObserver(() => this.handleResize());
     this.resizeObserver.observe(this.container);
     window.addEventListener('resize', this.handleResize);
-    this.player?.setInputSuspended(this.contextLost);
+    this.player?.setInputSuspended(this.contextLost || this.uiInputBlocked);
     this.resumeLoop();
   }
 
@@ -1149,7 +1150,7 @@ export class WorldEngine {
   private readonly handleContextRestored = (): void => {
     if (this.disposed) return;
     this.contextLost = false;
-    this.player?.setInputSuspended(false);
+    this.player?.setInputSuspended(this.uiInputBlocked);
     this.handleResize();
     this.requestShadowUpdate(true);
     this.resumeLoop();
@@ -1353,6 +1354,15 @@ export class WorldEngine {
     } else {
       this.player?.resetToGate();
     }
+  }
+
+  setUiInputBlocked(blocked: boolean): void {
+    this.uiInputBlocked = blocked;
+    if (blocked) {
+      this.clearTap();
+      if (document.pointerLockElement) document.exitPointerLock?.();
+    }
+    this.player?.setInputSuspended(blocked || this.contextLost);
   }
 
   setVirtualInput(action: VirtualAction, active: boolean): void {

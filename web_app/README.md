@@ -1,4 +1,4 @@
-# 翠亨校园网页开发与模型说明
+# 中山纪念中学网页开发与模型说明
 
 [最新版公网入口](https://campus.bi1wjd.tech/) · [项目首页](../README.md)
 
@@ -17,6 +17,19 @@ npm run build
 ```
 
 Vite 将生产文件写入 `dist/`。构建时会同步 Draco 解码器。将 `dist/` 作为完整静态目录提供服务，保留 `index.html`、`assets/` 和 `draco/` 的相对位置。站点支持根路径和子路径部署，子路径入口以斜杠结尾。模型或地图资产发布时，网页通过 [`CAMPUS_ASSET_REVISION`](src/engine/assetUrl.ts) 统一区分资源版本。
+
+## 校园资料提交
+
+网页顶部的「补充资料」支持文字和多张原图，地点和昵称选填。照片逐张上传，每张最多 15 MB。提交成功后显示编号。维护者只将主动同意公开署名的昵称列入 GitHub 贡献者名单。
+
+在本地用现成资产测试提交时，从 `web_app/` 分别启动后端和 Vite。将下列状态目录换成一个可写、独立于静态根目录的路径。
+
+```bash
+python3 server/campus_origin.py --port 8770 --root "$(pwd)/public" --state /path/to/private-contribution-data
+CAMPUS_SUBMISSION_ORIGIN=http://127.0.0.1:8770 npm run dev
+```
+
+生产服务读取完整构建目录，默认将提交保存在 `/var/lib/jizhong-campus-contributions/submissions/`。按提交编号进入目录即可核对 `submission.json` 和 `photos/` 中的原图。归档目录与静态网站分开。部署使用 [源站服务覆盖配置](server/jizhong-campus-origin.conf)，前端和提交接口共用网站域名。
 
 ## 漫游
 
@@ -53,6 +66,7 @@ python3 scripts/compact-campus-glb.py public/assets /path/to/compact-assets
 - [庆龄广场与旗台](scripts/refit-qingling-plaza-and-stairs.py)按现场红框铺设广场。在初中教学楼旁做 11.2 米进深的两段石阶，沿旧科学馆屋檐留出通道。[初中教学楼、旧科学馆和 L 形教学楼](scripts/align-middle-school-buildings.py)依据第 31 版确认图分栋建模。[校友楼和慕贞堂](scripts/align-v31-alumni-and-muzhen.py)分别落在图上对应的两个轮廓内。
 - [中央篮球场和排球场](scripts/place-surveyed-central-courts.py)按卫星配准数据铺设三片篮球场和一条带两套线的排球场坪。[天象馆转盘侧三岔](scripts/shift-planetarium-road-fork.py)同步调整道路、旧引道和两处车道范围的碰撞。慕贞堂正门与牌坊同向，门前步道接原校道。
 - [临湖艺术厅屋面](scripts/revise-art-hall-roofs.py)依据卫星图调整椭圆主馆、白顶音乐楼、高架连廊及棕顶附体。外轮廓和屋面构件尺寸按照片估建。木廊的通行及高架连廊下净高用碰撞模型复测。
+- [艺术厅临湖侧门](scripts/open-art-hall-side-entrance.py)在原圆馆上开洞并补三级石阶。[木栈道右折延伸](scripts/extend-art-hall-waterfront.py)沿附楼临湖外墙接回馆外石铺地。两项脚本均从既有资产输出可视和碰撞 GLB。
 - [男生三区 A 座](scripts/rebuild-boys-three-a-courtyard.py)保留约 39 米见方的六层回字结构，长边与第三饭堂平行，首层穿廊接原广场。[云顶路六场矩阵](scripts/raise-yunding-courts.py)按校友反馈将六场排成三列两排，公共场坪比饭堂门前低约 5 米，共用铺装与缓坡入口，外侧设挡墙和护栏。
 
 更新模型时，应同步核对地标、碰撞模型和小地图。具体脚本参数记录在各脚本入口中。坐标定位以确认图为准，楼层构件、局部高程和台阶尺寸结合现有资料估算。

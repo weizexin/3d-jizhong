@@ -42,7 +42,7 @@ export function PhotoFrameModal() {
       const url = URL.createObjectURL(blob);
       const link = document.createElement('a');
       link.href = url;
-      link.download = `翠亨记忆1934_${Date.now()}.png`;
+      link.download = `中山纪念中学_${Date.now()}.png`;
       document.body.appendChild(link);
       link.click();
       link.remove();
@@ -78,7 +78,7 @@ export function PhotoFrameModal() {
           <div>
             <p className="font-serif text-base tracking-[0.2em] text-jz-paper">明信片预览</p>
             <p className="font-kai text-xs tracking-[0.25em] text-jz-goldlight/85">
-              中山纪念中学 · 翠亨记忆 1934
+              中山纪念中学
             </p>
           </div>
           <button

@@ -230,7 +230,7 @@ function verifyLandmarkGround(physics, { landmarks, spawn }) {
 
   // 少数旧地标在 v15 中依赖现有环形净空搜索。逐点校验这一行为，避免把旧偏差扩大到其他地标。
   const expectedFallback = new Map([
-    ['xiaoyoumei_art_museum', [1.55, 0.42]],
+    ...(!original.local_revision?.art_waterfront_v24 ? [['xiaoyoumei_art_museum', [1.55, 0.42]]] : []),
     ['xiangshan_reading', [0.02, 0.70]],
     ['girls_three', [1.55, 0.35]],
     ['staff_residence', [0.02, 0.47]],
@@ -650,6 +650,8 @@ try {
     verifyNamedWalks(routes, '高一前楼', gradeOneFront.walks);
   }
   verifyWoodenWalk(routes, links.lanxi_art_boardwalk);
+  const artWaterfront = original.local_revision?.art_waterfront_v24;
+  if (artWaterfront) verifyNamedWalks(routes, '艺术厅临湖侧门与木栈道', artWaterfront.walks);
   console.log(`兰溪湖木栈道检查结束，累计通过 ${routes.completed} 条`);
   verifyBridgehead(routes, links.zhuangyuan_bridgehead);
   if (original.local_revision?.road_terrain_connections_v21) {

@@ -3,7 +3,7 @@ import { resolveAssetUrl } from '../engine/assetUrl';
 import { useAppStore } from '../store/useAppStore';
 
 const BYTES_PER_MB = 1_000_000;
-const CAMPUS_COVER = resolveAssetUrl('assets/campus-cover-v23.jpg');
+const CAMPUS_COVER = resolveAssetUrl('assets/campus-cover-v24.jpg');
 
 export function LoadingScreen() {
   const phase = useAppStore((state) => state.phase);
@@ -25,7 +25,7 @@ export function LoadingScreen() {
       <div className="atlas-loading-copy">
         <span className="atlas-brand-mark atlas-loading-mark"><MapPinned size={23} aria-hidden="true" /></span>
         <h1>中山纪念中学</h1>
-        <p className="atlas-loading-subtitle">翠亨校本部 · 3D 校园地图</p>
+        <p className="atlas-loading-subtitle">3D 校园地图</p>
         {phase === 'error' ? (
           <div role="alert" className="atlas-load-error">
             <p>校园模型加载失败</p>
@@ -46,7 +46,7 @@ export function LoadingScreen() {
         )}
       </div>
       <div className="atlas-loading-map">
-        <img src={CAMPUS_COVER} alt="中山纪念中学翠亨校本部三维鸟瞰" width={1440} height={900} decoding="async" fetchPriority="low" />
+        <img src={CAMPUS_COVER} alt="中山纪念中学三维鸟瞰" width={1440} height={900} decoding="async" fetchPriority="low" />
       </div>
     </div>
   );
