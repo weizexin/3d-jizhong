@@ -6,6 +6,7 @@ import { basename, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gunzipSync } from 'node:zlib';
 import { decodePrimitive, loadDracoDecoder, readGlb } from './optimize-web-assets.mjs';
+import { verifyRearAnnexWallAlignment } from './verify-grade-one-rear-axis.mjs';
 
 const require = createRequire(import.meta.url);
 const RAPIER = require('@dimforge/rapier3d-compat');
@@ -509,8 +510,8 @@ function verifyBridgehead(routes, link) {
   }
 }
 
-function verifyRepairedRoadTerrain(routes, repair) {
-  for (const { name, stations_xz_m, min_y, max_y, max_grade, surface } of repair.road_sections) {
+function verifyPavedRoads(routes, sections) {
+  for (const { name, stations_xz_m, min_y, max_y, max_grade, surface } of sections) {
     const points = stations_xz_m.map(([x, z]) => {
       const top = max_y + 6;
       const ray = new RAPIER.Ray({ x, y: top, z }, { x: 0, y: -1, z: 0 });
@@ -531,7 +532,10 @@ function verifyRepairedRoadTerrain(routes, repair) {
     }
     routes.both(name, points, { tolerance: 0.19 });
   }
+}
 
+function verifyRepairedRoadTerrain(routes, repair) {
+  verifyPavedRoads(routes, repair.road_sections);
   for (const { name, xz_m: [x, z], min_y, max_y } of repair.surface_probes) {
     const y = routes.physics.raycastGroundY(x, z, max_y + 1);
     assert(y !== null && min_y <= y && y <= max_y, `${name} 地表标高异常 ${x}, ${y}, ${z}`);
@@ -552,7 +556,22 @@ const material = new MeshBasicMaterial();
 try {
   const draco = await loadDracoDecoder();
   const gradeOneLayout = original.local_revision?.grade_one_rear_stair_toilet;
-  if (gradeOneLayout?.alignment) verifyGradeOneRearRoof(draco, gradeOneLayout.alignment.corridor_axis_q_m);
+  if (gradeOneLayout?.alignment) {
+    const { alignment, floor_levels_m: levels } = gradeOneLayout;
+    verifyGradeOneRearRoof(draco, alignment.corridor_axis_q_m);
+    if (alignment.end_walls_q_m && alignment.section_centres_r_m && levels) {
+      for (const [label, file] of [
+        ['可见', 'zones/academies_v50.glb'],
+        ['碰撞', 'colliders/academies_v50_collider.glb'],
+      ]) {
+        const source = readGlb(resolve(assets, file));
+        const checked = verifyRearAnnexWallAlignment(source, ({ gltf, bin }, primitive) =>
+          decodePrimitive(draco, gltf, bin, primitive), alignment, levels, label);
+        assert.equal(checked.length, 2 * levels.length, `${label}高一梯厕层数不符`);
+      }
+      console.log('高一后廊两组各三层的梯厕端墙和入口可见、碰撞均沿走廊对中');
+    }
+  }
   for (const kind of ['campus', 'academies']) {
     const root = extractColliders(kind, draco, material);
     if (original.local_revision?.grade_one_rear_stair_toilet) {
@@ -605,6 +624,37 @@ try {
     verifyRepairedRoadTerrain(routes, original.local_revision.road_terrain_connections_v21);
     const brickPathWalks = JSON.parse(readFileSync(new URL('./data/grade-one-brick-path-walks.json', import.meta.url)));
     verifyNamedWalks(routes, '高一红砖路', brickPathWalks);
+  }
+  const photoStage = original.local_revision?.zheshen_photo_stage;
+  if (photoStage) {
+    assert.equal(photoStage.risers, 4, '哲生广场舞台两侧各需四级台阶');
+    assert.equal(photoStage.walks.length, 2, '哲生广场舞台缺少两侧通行检查');
+    verifyNamedWalks(routes, '哲生广场舞台', photoStage.walks);
+  }
+  if (original.local_revision?.academy_photo_entry_courts) {
+    const frontPaths = JSON.parse(readFileSync(new URL('./data/academy-photo-gate-walks.json', import.meta.url)));
+    verifyNamedWalks(routes, '学堂门前石板与三级石阶', frontPaths);
+  }
+  const courtRoads = original.local_revision?.central_photo_roads_v22;
+  if (courtRoads) {
+    verifyNamedWalks(routes, '旧科学馆篮球场', [
+      { name: '场边顺坡', points_xyz_m: courtRoads.east_court_walk_xyz },
+      { name: '缓坡至球场', points_xyz_m: courtRoads.court_entrance_xyz },
+    ]);
+  }
+  const canteenNoticeBoard = original.local_revision?.second_canteen_notice_board;
+  if (canteenNoticeBoard) {
+    verifyPavedRoads(routes, [canteenNoticeBoard.road]);
+  }
+  const canteenEntry = original.local_revision?.photo_second_canteen;
+  if (canteenEntry) {
+    assert.equal(canteenEntry.steps, 3, '第二饭堂入口阶数不符');
+    verifyNamedWalks(routes, '第二饭堂门前', canteenEntry.walks);
+  }
+  if (original.local_revision?.grade_one_front_stairs) {
+    const frontStairWalks = JSON.parse(readFileSync(new URL('./data/grade-one-front-stair-walks.json', import.meta.url)));
+    assert.equal(frontStairWalks.length, 6, '高一前梯缺少两侧各层及贯通走测');
+    verifyNamedWalks(routes, '高一前侧楼梯', frontStairWalks);
   }
   assert.deepEqual(routes.problems, [], '走线或结构探测未通过');
   console.log(`角色胶囊走测通过 ${routes.completed} 条`);
