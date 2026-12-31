@@ -4,7 +4,7 @@ import { useAppStore } from '../store/useAppStore';
 import './LoadingScreen.css';
 
 const BYTES_PER_MB = 1_000_000;
-const CAMPUS_COVER = resolveAssetUrl('assets/campus-cover-v24.jpg');
+const CAMPUS_COVER = resolveAssetUrl('assets/campus-cover-v25.jpg');
 
 type LoadingScreenProps = {
   onOpenAbout: () => void;
@@ -36,7 +36,7 @@ export function LoadingScreen({ onOpenAbout }: LoadingScreenProps) {
           </div>
         </header>
         <figure className="atlas-loading-map">
-          <img src={CAMPUS_COVER} alt="中山纪念中学三维鸟瞰" width={1440} height={900} decoding="async" fetchPriority="low" />
+          <img src={CAMPUS_COVER} alt="中山纪念中学校门牌坊与中山广场" width={1440} height={900} decoding="async" fetchPriority="low" />
         </figure>
         <div className="atlas-launch-controls">
           {phase === 'error' ? (
