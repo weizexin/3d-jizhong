@@ -22,7 +22,7 @@ function getGuides(data) {
   ));
   const art = data.local_revision.art_waterfront_v24.walks
     .find(({ name }) => name === '右转木栈道至附楼外').points_xyz_m;
-  return [
+  const guides = [
     {
       id: 'grade-one-brick-path', name: '高一学堂红砖路',
       note: '从接西侧校道的一端沿 5 米宽红砖路走到状元桥侧。',
@@ -53,6 +53,19 @@ function getGuides(data) {
       ],
     },
   ];
+  const park = data.local_revision.shouping_park_access_v28;
+  if (park) guides.push({
+    id: 'shouping-park-entry',
+    name: '逸仙堂侧边到寿屏公园',
+    note: '从逸仙堂侧边绕到后山口，再沿模型中的石阶上坡。',
+    points: park.route_xyz_m,
+    stops: [
+      { index: 0, name: '逸仙堂侧边' },
+      { index: park.entry_stop_index, name: '寿屏公园入口' },
+      { index: park.route_xyz_m.length - 1, name: '山径亭台前' },
+    ],
+  });
+  return guides;
 }
 
 export function campusMapData() {
@@ -67,10 +80,11 @@ export function campusMapData() {
       this.addWatchFile(fileURLToPath(brickPathsSource));
       const data = JSON.parse(readFileSync(landmarksSource, 'utf8'));
       const { min, max, north_direction } = data.world_bounds;
-      const landmarks = data.landmarks.map(({ id, name, category, zone, position, description }) => (
-        { id, name, category, zone, position, description }
+      const landmarks = data.landmarks.map(({ id, name, category, zone, position, description, search_aliases }) => (
+        { id, name, category, zone, position, description, search_aliases }
       ));
-      return `export default ${JSON.stringify({ bounds: { min, max, north_direction }, landmarks, guides: getGuides(data) })}`;
+      const shoupingOutline = data.local_revision.shouping_park_access_v28?.park_outline_xz_m;
+      return `export default ${JSON.stringify({ bounds: { min, max, north_direction }, landmarks, guides: getGuides(data), shoupingOutline })}`;
     },
   };
 }

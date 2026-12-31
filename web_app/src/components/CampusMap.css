@@ -92,6 +92,16 @@
   pointer-events: none;
 }
 
+.campus-flat-park-outline {
+  fill: #3e7048;
+  fill-opacity: 0.18;
+  stroke: #315f3b;
+  stroke-width: 2px;
+  stroke-dasharray: 5 3;
+  vector-effect: non-scaling-stroke;
+  pointer-events: none;
+}
+
 .campus-flat-route-halo {
   stroke: #f6fff8;
   stroke-width: 8px;

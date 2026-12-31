@@ -48,7 +48,7 @@ sudo -u jizhong-campus-origin python3 /srv/jizhong-campus/service/review_contrib
 
 ## 发布资源
 
-[地标文件](public/assets/landmarks.json)保存 105 个地标、8 个巡游关键帧、入口点和校园边界。浏览器场景采用 Three.js 的右手坐标系，Y 轴向上。地标的 `walk_pos` 是步行落脚点，`camera_pos` 和 `camera_target` 定义观景机位。
+[地标文件](public/assets/landmarks.json)保存 108 个地标、8 个巡游关键帧、入口点和校园边界。浏览器场景采用 Three.js 的右手坐标系，Y 轴向上。地标的 `walk_pos` 是步行落脚点，`camera_pos` 和 `camera_target` 定义观景机位。
 
 | 资源 | 用途 |
 | --- | --- |
@@ -67,6 +67,9 @@ python3 scripts/compact-campus-glb.py public/assets /path/to/compact-assets
 
 ## 模型校核与重建入口
 
+- [寿屏公园入口与石阶](scripts/connect-shouping-park.py)以[现有地面断面取样](scripts/inspect-shouping-park.mjs)和[公园参考范围](scripts/data/shouping-park-outline.json)作输入。[入口道路和植被净空](scripts/clear-shouping-park-approach.py)可在同版蓝场资源上重放。
+- [天象馆蓝场分组](scripts/rebuild-blue-court-groups.py)按配准参数重建两组场坪、漆面和篮架。[北区场坪写入](scripts/patch-north-basketball-courts.py)的实测补片及命令位于共享任务的 v28 验收记录。
+- [宿舍楼号与步行落点更新](scripts/apply-dorm-landmarks.py)读取[地标和校道验收数据](scripts/data/north-dorm-connections-v28.json)。[第一饭堂门前接坪](scripts/apply-canteen-entry-seam.mjs)可在合版模型上追加同位置可见面和碰撞面。
 - [校准校园比例](scripts/calibrate-campus-survey.py)、[校界裁切](scripts/clip-campus-boundary.py)与[重铺校道](scripts/revise-campus-roads.py)同步处理可视模型和碰撞。平面比例以第 31 版校园定位图、早期定向图和后续校友标注核对。
 - [西南坡地](scripts/grade-southwest-campus.py)结合已知场坪、校道与高程格网恢复坡地和接道。v23 发布验收读取理科楼可见屋脊以及男三上层广场的九个落脚面，核对至少 8 米的相对高差。
 - [庆龄广场](scripts/relocate-qingling-square.py)、[双池与附房](scripts/complete-swimming-complex.py)、[庆龄堂正面](scripts/refine-qingling-gym-facade.py)和[升旗台配套用房](scripts/add-flag-court-service-building.py)分别处理本版重点片区。 [泳池围栏与入口](scripts/enclose-swimming-complex.py)围合大小泳池，文科楼侧可穿过北端附房进入池区。

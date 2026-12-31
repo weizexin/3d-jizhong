@@ -16,7 +16,7 @@ export function normalizeSearch(value: string): string {
 }
 
 export function matchesLandmark(
-  item: Pick<Landmark, 'id' | 'name' | 'category' | 'zone' | 'description'>,
+  item: Pick<Landmark, 'id' | 'name' | 'category' | 'zone' | 'description' | 'search_aliases'>,
   terms: string[],
 ): boolean {
   if (terms.length === 0) return true;
@@ -25,6 +25,7 @@ export function matchesLandmark(
     item.name, item.category, getCategoryLabel(category), item.description,
     getZoneLabel(item.zone), getZoneMarker(item.zone).label,
     ...(LANDMARK_SEARCH_ALIASES[item.id] ?? []),
+    ...(item.search_aliases ?? []),
   ].join(' '));
   return terms.every((term) => text.includes(term));
 }

@@ -112,7 +112,7 @@ function writeStartupAssets(rawLandmarks) {
     world_bounds: fields(rawLandmarks.world_bounds, ['min', 'max', 'center', 'size', 'campus_outline', 'north_direction']),
     spawn_point: fields(rawLandmarks.spawn_point, ['position', 'target', 'forward', 'height_above_ground_m']),
     landmarks: rawLandmarks.landmarks.map((landmark) => fields(landmark, [
-      'id', 'name', 'category', 'zone', 'zone_asset', 'position', 'camera_pos', 'camera_target', 'walk_pos', 'description',
+      'id', 'name', 'category', 'zone', 'zone_asset', 'position', 'camera_pos', 'camera_target', 'walk_pos', 'description', 'search_aliases',
     ])),
     tour_keyframes: rawLandmarks.tour_keyframes.map((keyframe) => fields(keyframe, [
       'id', 'name', 'time', 'duration_hint_s', 'position', 'target', 'camera_pos', 'camera_target', 'description',

@@ -29,6 +29,7 @@ export interface Landmark {
   camera_target: Vec3Tuple;
   /** 步行落点的脚底坐标。 */
   walk_pos?: Vec3Tuple;
+  search_aliases?: string[];
   description: string;
 }
 

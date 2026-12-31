@@ -113,6 +113,35 @@ async function testMap(name, viewport) {
 try {
   await testMap('桌面', desktop);
   const routeUrl = await testMap('弱网窄屏', mobile);
+  const park = await browser.newPage({ viewport: desktop });
+  try {
+    await park.goto(new URL('?view=map', origin).href);
+    const search = park.getByRole('searchbox', { name: '搜索地点' });
+    await search.fill('寿平公园');
+    await park.getByRole('button', { name: '寿屏公园入口', exact: true }).click();
+    await park.getByRole('heading', { name: '寿屏公园入口', exact: true }).waitFor();
+    assert.equal(new URL(park.url()).searchParams.get('place'), 'shouping_park_entrance');
+    const map = park.locator('svg[role="img"]');
+    const nearView = await map.getAttribute('viewBox');
+    await park.getByRole('button', { name: '查看公园范围' }).click();
+    assert.notEqual(await map.getAttribute('viewBox'), nearView);
+    await park.locator('.campus-flat-park-outline').waitFor();
+    await park.screenshot({ path: resolve(output, '寿屏公园参考范围.png') });
+    await search.fill('18栋');
+    await park.getByRole('button', { name: '男生宿舍二区（18 栋）', exact: true }).click();
+    assert.equal(new URL(park.url()).searchParams.get('place'), 'boys_dorm_two');
+    await park.getByRole('button', { name: '步行导览' }).click();
+    await park.getByRole('button', { name: /逸仙堂侧边到寿屏公园/ }).click();
+    await park.getByRole('link', { name: /寿屏公园入口/ }).waitFor();
+    const portal = new URL(await park.getByRole('link', { name: '从起点开始走' }).getAttribute('href'));
+    assert.equal(portal.searchParams.get('route'), 'shouping-park-entry');
+    await park.goto(portal.href, { waitUntil: 'domcontentloaded' });
+    await park.locator('button[aria-pressed=true]').filter({ hasText: '步行' }).waitFor({ timeout: 90000 });
+    console.log(JSON.stringify({ name: '寿屏公园与宿舍', parkGuide: true, parkOutline: true, buildingSearch: true }));
+  } finally {
+    await park.close();
+  }
+
   const context = await browser.newContext({ viewport: desktop });
   try {
     const page = await context.newPage();

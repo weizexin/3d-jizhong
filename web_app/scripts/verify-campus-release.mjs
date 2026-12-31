@@ -827,6 +827,46 @@ try {
     verifyNamedWalks(routes, '旧科学馆共用球场', scienceCourtApron.walks);
     surfaceGroups.push({ name: '旧科学馆共用球场', points: scienceCourtApron.paving_probes, tolerance: 0.015, headroom: 1 });
   }
+  const park = original.local_revision?.shouping_park_access_v28;
+  if (park) {
+    const entrance = landmarks.get('shouping_park_entrance');
+    assert.deepEqual(entrance.walk_pos, park.route_xyz_m[park.entry_stop_index], '公园入口需与实际导览停车点对齐');
+    assert(park.park_outline_xz_m.length >= 4 && park.approach_width_m >= 2, '公园范围或侧边接道缺失');
+    verifyNamedWalks(routes, '寿屏公园入口', park.walks);
+    surfaceGroups.push({ name: '逸仙堂旁寿屏公园接道与石阶', points: park.visual_height_probes, tolerance: 0.075, headroom: 2 });
+  }
+  const blue = original.local_revision?.planetarium_blue_court_groups_v28;
+  if (blue) {
+    assert.equal(blue.concrete_platforms_xz_m.length, 2);
+    assert.equal(blue.court_centers_xz_m.length, 5);
+    assert.equal(blue.support_probes.length, 10);
+    verifyNamedWalks(routes, '天象馆蓝场和东门', blue.walks);
+    surfaceGroups.push(...blue.surface_probes);
+    for (const [x, y, z] of blue.support_probes) {
+      const support = physics.raycastGroundY(x, z, y + .3, .8);
+      assert(support !== null && Math.abs(support - y) <= .008, '天象馆蓝场篮架缺少碰撞：' + [x, y, z]);
+    }
+  }
+  const northSports = original.local_revision?.north_court_finishes_v28;
+  if (northSports) {
+    assert.equal(northSports.yunding.courts, 6);
+    assert.equal(northSports.boys_three.courts, 4);
+    verifyNamedWalks(routes, '云顶路和男三区球场', northSports.walks);
+    surfaceGroups.push({ name: '云顶路和男三区球场', points: northSports.paving_probes, tolerance: .045, headroom: 1 });
+  }
+  if (original.local_revision?.north_dorms_v28) {
+    const fixture = JSON.parse(readFileSync(new URL('./data/north-dorm-connections-v28.json', import.meta.url)));
+    for (const [id, [x, y, z]] of Object.entries(fixture.landmark_checks_xyz_m)) {
+      const ground = physics.findSafeGround(x, z, y + .2);
+      assert(ground && Math.hypot(ground.x - x, ground.z - z) < .03 && Math.abs(ground.y - y) < .06,
+        '宿舍入口落脚点异常：' + id);
+    }
+    verifyNamedWalks(routes, '宿舍和第一饭堂接坪', fixture.walks);
+    for (const [x, y, z] of fixture.paved_checks_xyz_m) {
+      const ground = physics.raycastGroundY(x, z, y + .24, .65);
+      assert(ground !== null && Math.abs(ground - y) < .06, '宿舍和第一饭堂地面接缝：' + [x, y, z]);
+    }
+  }
   if (surfaceGroups.length) verifyGroundSurfaces(physics, draco, surfaceGroups);
   assert.deepEqual(routes.problems, [], '走线或结构探测未通过');
   console.log(`角色胶囊走测通过 ${routes.completed} 条`);

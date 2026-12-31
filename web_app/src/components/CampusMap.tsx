@@ -20,6 +20,7 @@ const centerZ = min[2] + height / 2;
 const northAngle = Math.atan2(north[0], -north[1]) * 180 / Math.PI;
 const keepWithin = (value: number, minValue: number, maxValue: number) => Math.max(minValue, Math.min(maxValue, value));
 const campusView = { x: centerX, z: centerZ, zoom: 1 };
+const shoupingOutline = atlas.shoupingOutline ?? [];
 const backgroundWebP = resolveAssetUrl(`assets/minimap_bg.webp?rev=${CAMPUS_ASSET_REVISION}`);
 const backgroundPng = resolveAssetUrl(`assets/minimap_bg.png?rev=${CAMPUS_ASSET_REVISION}`);
 
@@ -57,9 +58,9 @@ function routeDistance(guide: WalkingGuide): number {
   }, 0);
 }
 
-function fitGuide(guide: WalkingGuide) {
-  const xs = guide.points.map(([x]) => x);
-  const zs = guide.points.map(([, , z]) => z);
+function fitMapPoints(points: [number, number][]) {
+  const xs = points.map(([x]) => x);
+  const zs = points.map(([, z]) => z);
   const left = Math.min(...xs);
   const right = Math.max(...xs);
   const top = Math.min(...zs);
@@ -68,6 +69,10 @@ function fitGuide(guide: WalkingGuide) {
     x: (left + right) / 2, z: (top + bottom) / 2,
     zoom: keepWithin(Math.min(width / (right - left + 50), height / (bottom - top + 90)), 1, 12),
   };
+}
+
+function fitGuide(guide: WalkingGuide) {
+  return fitMapPoints(guide.points.map(([x, , z]) => [x, z]));
 }
 
 export default function CampusMap() {
@@ -102,6 +107,8 @@ export default function CampusMap() {
   const viewX = view.x - viewWidth / 2;
   const viewZ = view.z - viewHeight / 2;
   const activeRevision = selected && revisions[selected.id];
+  const showParkOutline = shoupingOutline.length > 0 &&
+    (selected?.id === 'shouping_park_entrance' || selected?.id === 'shouping_deck' || guide?.id === 'shouping-park-entry');
   const stops = guide ? (reverse ? [...guide.stops].reverse() : guide.stops) : [];
   const showLabels = view.zoom >= 5 && !guide;
   const dot = (view.zoom >= 4 ? 5.5 : 6.7) / Math.sqrt(view.zoom);
@@ -233,6 +240,11 @@ export default function CampusMap() {
               <image href={background} x={min[0]} y={min[2]} width={width} height={height}
                 preserveAspectRatio="none" />
             )}
+            {showParkOutline ? (
+              <polygon className="campus-flat-park-outline" points={shoupingOutline.map((point) => point.join(',')).join(' ')}>
+                <title>寿屏公园参考范围 · OpenStreetMap</title>
+              </polygon>
+            ) : null}
             {contoursEnabled && contours ? (
               <g className="campus-flat-contours" aria-hidden="true">
                 {contours.contours.map(({ elevation, points }, index) => (
@@ -338,6 +350,9 @@ export default function CampusMap() {
                         <Compass size={17} aria-hidden="true" /> 查看机位
                       </a>
                       <ShareCampusLink label="分享地点" href={() => campusHref({ view: 'map', place: selected.id, contours: contoursEnabled })} />
+                      {showParkOutline ? (
+                        <button type="button" className="atlas-button" onClick={() => setView(fitMapPoints(shoupingOutline))}>查看公园范围</button>
+                      ) : null}
                       <button type="button" className="atlas-button" onClick={() => setDialog('contribution')} aria-haspopup="dialog">
                         <ImagePlus size={17} aria-hidden="true" /> 补充资料
                       </button>
@@ -387,6 +402,9 @@ export default function CampusMap() {
                         })}>从起点开始走</a>
                       ) : null}
                       <button type="button" className="atlas-button" onClick={() => setReverse(!reverse)}>反向查看</button>
+                      {showParkOutline ? (
+                        <button type="button" className="atlas-button" onClick={() => setView(fitMapPoints(shoupingOutline))}>查看公园范围</button>
+                      ) : null}
                       <ShareCampusLink label="分享路线" href={() => campusHref({ view: 'map', route: guide.id, reverse, contours: contoursEnabled })} />
                     </div>
                   </section>
