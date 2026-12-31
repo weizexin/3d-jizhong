@@ -1,6 +1,6 @@
 # 翠亨校园网页开发与模型说明
 
-[最新版公网入口](https://campus.bi1wjd.tech/) · [备用入口](https://bi1wjd-imini-series.tail467cc3.ts.net:10000/project/3d-jizhong/) · [项目首页](../README.md)
+[最新版公网入口](https://campus.bi1wjd.tech/) · [项目首页](../README.md)
 
 ## 运行与部署
 

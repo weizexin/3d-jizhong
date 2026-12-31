@@ -1,6 +1,6 @@
 # 中山纪念中学翠亨校区 3D 校园漫游
 
-[在线体验最新版](https://campus.bi1wjd.tech/) · [Tailscale 备用入口](https://bi1wjd-imini-series.tail467cc3.ts.net:10000/project/3d-jizhong/) · [校园俯视图](web_app/public/assets/minimap_bg.png) · [网页开发与模型说明](web_app/README.md)
+[在线体验最新版](https://campus.bi1wjd.tech/) · [校园俯视图](web_app/public/assets/minimap_bg.png) · [网页开发与模型说明](web_app/README.md)
 
 在浏览器中鸟瞰翠亨校园、第一人称步行或沿导览路线巡游。网站基于 Three.js 和 Rapier3D，校园资产使用 Blender 建模与导出。桌面和手机均可使用小地图、地标搜索、场景设置和明信片截图。
 
@@ -104,7 +104,7 @@ npm run verify:release
 
 也可以用 `npm run verify:release -- /path/to/release` 检查准备上线的静态包。
 
-网页入口与静态资源位于 `web_app/dist/`。发布时保留目录结构，并以带末尾斜杠的地址访问。正式公网入口由 Cloudflare Tunnel 接入校园静态站。 [固定公网入口](https://campus.bi1wjd.tech/)
+网页入口与静态资源位于 `web_app/dist/`。发布时保留目录结构，并以带末尾斜杠的地址访问。正式公网入口由 Cloudflare Tunnel 接入校园静态站。
 
 ## 仓库结构
 
