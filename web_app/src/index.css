@@ -1061,3 +1061,11 @@ canvas {
     transition: none;
   }
 }
+
+.atlas-settings-label-toggle { display: none; }
+@media (max-width: 510px) {
+  .atlas-tools .atlas-toolbar-label-toggle { display: none; }
+  .atlas-settings-label-toggle { display: inline-flex; }
+  .atlas-tools .atlas-guide-entry { flex-direction: column; gap: 1px; }
+  .atlas-tools .atlas-guide-entry span { display: block; font-size: 9px; line-height: 1.1; }
+}

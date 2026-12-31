@@ -1,5 +1,6 @@
-import { Check, ChevronRight, Eye, EyeOff, Image, ImagePlus, Info, Map, MapPinned, Moon, Search, SlidersHorizontal, Sun, Sunrise, Sunset, Volume2, VolumeX, X } from 'lucide-react';
+import { BookOpen, Check, ChevronRight, Eye, EyeOff, Image, ImagePlus, Info, Map, MapPinned, Moon, Search, SlidersHorizontal, Sun, Sunrise, Sunset, Volume2, VolumeX, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
+import { useIsMobile } from '../hooks/useIsMobile';
 import { ZONE_ORDER, ZONE_SHORT_LABELS } from '../constants';
 import { CAMPUS_ASSET_REVISION } from '../engine/assetUrl';
 import { TIME_OF_DAY_ORDER, TIME_OF_DAY_PRESETS } from '../engine/timeOfDay';
@@ -32,9 +33,14 @@ function ViewSettings({ onClose, onOpenAbout, onChooseReference }: {
   const setWalkSpeedMultiplier = useAppStore((state) => state.setWalkSpeedMultiplier);
   const audioEnabled = useAppStore((state) => state.audioEnabled);
   const toggleAudio = useAppStore((state) => state.toggleAudio);
+  const showLabels = useAppStore((state) => state.showLabels);
+  const toggleLabels = useAppStore((state) => state.toggleLabels);
   const fps = useAppStore((state) => state.fps);
   const zoneStatus = useAppStore((state) => state.zoneStatus);
   const AudioIcon = audioEnabled ? Volume2 : VolumeX;
+  const isMobile = useIsMobile();
+  const freeLook = useAppStore((state) => state.freeLook);
+  const setFreeLook = useAppStore((state) => state.setFreeLook);
   const firstControlRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => firstControlRef.current?.focus(), []);
@@ -75,6 +81,15 @@ function ViewSettings({ onClose, onOpenAbout, onChooseReference }: {
         </div>
       </fieldset>
 
+      {!isMobile ? (
+        <fieldset className="atlas-settings-field">
+          <legend>步行视角</legend>
+          <div className="atlas-choices">
+            <button type="button" className="atlas-button" aria-pressed={!freeLook} onClick={() => setFreeLook(false)}>按住拖动</button>
+            <button type="button" className="atlas-button" aria-pressed={freeLook} onClick={() => setFreeLook(true)}>鼠标自由环顾</button>
+          </div>
+        </fieldset>
+      ) : null}
       <div className="atlas-walk-speed">
         <div className="atlas-walk-speed-heading">
           <label htmlFor="atlas-walk-speed">步行速度</label>
@@ -95,6 +110,9 @@ function ViewSettings({ onClose, onOpenAbout, onChooseReference }: {
       <div className="atlas-settings-toggles">
         <button type="button" className="atlas-button" onClick={toggleAudio} aria-pressed={audioEnabled}>
           <AudioIcon size={16} aria-hidden="true" /> 环境音
+        </button>
+        <button type="button" className="atlas-button atlas-settings-label-toggle" onClick={toggleLabels} aria-pressed={showLabels}>
+          <Eye size={16} aria-hidden="true" /> 地标标签
         </button>
         <ShareCampusLink label="分享当前机位" href={() => {
           const { engine, selectedLandmark } = useAppStore.getState();
@@ -126,10 +144,11 @@ function ViewSettings({ onClose, onOpenAbout, onChooseReference }: {
   );
 }
 
-export function TopBar({ onOpenContribution, onOpenAbout, onChooseReference, mapHref }: {
+export function TopBar({ onOpenContribution, onOpenAbout, onChooseReference, onOpenGuide, mapHref }: {
   onOpenContribution: () => void;
   onOpenAbout: () => void;
   onChooseReference: () => void;
+  onOpenGuide: () => void;
   mapHref: string;
 }) {
   const landmarkPanel = useAppStore((state) => state.landmarkPanel);
@@ -176,7 +195,7 @@ export function TopBar({ onOpenContribution, onOpenAbout, onChooseReference, map
           <a className="atlas-button" href={mapHref} aria-label="校园平面图" title="校园平面图">
             <Map size={17} aria-hidden="true" /> <span>平面图</span>
           </a>
-          <button type="button" className="atlas-button" aria-label="地标标签" aria-pressed={showLabels}
+          <button type="button" className="atlas-button atlas-toolbar-label-toggle" aria-label="地标标签" aria-pressed={showLabels}
             title={showLabels ? '隐藏地标标签' : '显示地标标签'} onClick={toggleLabels}>
             <LabelIcon size={17} aria-hidden="true" /> <span>标签</span>
           </button>
@@ -186,6 +205,10 @@ export function TopBar({ onOpenContribution, onOpenAbout, onChooseReference, map
           }}>
             <ImagePlus size={17} aria-hidden="true" /> <span>补充资料</span>
           </button>
+          <button type="button" className="atlas-button atlas-guide-entry" aria-haspopup="dialog" aria-label="使用攻略" onClick={() => {
+            setSettingsOpen(false);
+            onOpenGuide();
+          }}><BookOpen size={17} aria-hidden="true" /> <span>攻略</span></button>
           <button ref={settingsButtonRef} type="button" className="atlas-button" aria-label="场景设置" aria-expanded={settingsOpen} aria-controls={settingsOpen ? 'atlas-view-settings' : undefined} onClick={() => {
             if (settingsOpen) {
               closeSettings();

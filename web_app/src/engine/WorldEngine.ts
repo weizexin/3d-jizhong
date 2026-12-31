@@ -50,6 +50,7 @@ export interface WorldEngineCallbacks {
   onModeChange?: (mode: PlayerMode) => void;
   onTourStep?: (index: number, name: string) => void;
   onWalkStatus?: (status: WalkStatus) => void;
+  onWalkRecovery?: (local: boolean) => void;
 }
 
 export const ZONE_ASSETS: Record<ZoneId, string> = {
@@ -354,6 +355,7 @@ export class WorldEngine {
       onModeChange: (mode) => this.callbacks.onModeChange?.(mode),
       onTourStep: (index, name) => this.callbacks.onTourStep?.(index, name),
       onFootstep: (sprint) => this.ambientAudio?.playFootstep(sprint),
+      onWalkRecovery: (local) => this.callbacks.onWalkRecovery?.(local),
     });
     this.player.setWalkSpeedMultiplier(this.walkSpeedMultiplier);
     this.applyInitialOrbitView();
@@ -932,6 +934,7 @@ export class WorldEngine {
 
   private readonly handleTapStart = (event: PointerEvent): void => {
     this.tapStart = null;
+    if (event.pointerType === 'mouse' && this.player?.canUseFreeLook()) return;
     if (!this.ready || this.contextLost || document.hidden || !this.callbacks.onLandmarkSelect ||
         !event.isPrimary || event.button !== 0) return;
     this.tapStart = { id: event.pointerId, x: event.clientX, y: event.clientY, time: event.timeStamp };
@@ -1326,6 +1329,10 @@ export class WorldEngine {
     }
     this.cancelWalkAction();
     this.player?.setMode(mode);
+  }
+
+  setFreeLook(enabled: boolean): void {
+    this.player?.setFreeLook(enabled);
   }
 
   setWalkSpeedMultiplier(multiplier: number): void {

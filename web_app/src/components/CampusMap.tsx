@@ -1,4 +1,4 @@
-import { Box, Compass, ImagePlus, Info, Layers, LocateFixed, MapPinned, Minus, Plus, Search } from 'lucide-react';
+import { BookOpen, Box, Compass, ImagePlus, Info, Layers, LocateFixed, MapPinned, Minus, Plus, Search } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type PointerEvent } from 'react';
 import atlas, { type MapLandmark, type WalkingGuide } from 'virtual:campus-map';
 import { getCategoryKey, getCategoryColor, getCategoryLabel } from '../constants';
@@ -8,6 +8,7 @@ import { campusHref, readCampusLink } from '../utils/campusLink';
 import { matchesLandmark, normalizeSearch } from '../utils/landmarkSearch';
 import { loadTerrainContours, type TerrainContours } from '../utils/terrainContours';
 import { ContributionModal } from './ContributionModal';
+import { CampusGuide } from './CampusGuide';
 import { ProjectAbout } from './ProjectAbout';
 import { ShareCampusLink } from './ShareCampusLink';
 import './CampusMap.css';
@@ -80,7 +81,7 @@ export default function CampusMap() {
   const [selected, setSelected] = useState(() => atlas.landmarks.find(({ id }) => id === initial.place));
   const [guide, setGuide] = useState(() => atlas.guides.find(({ id }) => id === initial.route));
   const [tab, setTab] = useState<'places' | 'routes'>(initial.route ? 'routes' : 'places');
-  const [dialog, setDialog] = useState<'contribution' | 'about' | null>(null);
+  const [dialog, setDialog] = useState<'contribution' | 'about' | 'guide' | null>(initial.guide ? 'guide' : null);
   const [background, setBackground] = useState(backgroundWebP);
   const [mapStatus, setMapStatus] = useState<'loading' | 'ready' | 'error'>('loading');
   const [query, setQuery] = useState('');
@@ -200,6 +201,9 @@ export default function CampusMap() {
         <div className="campus-flat-tools">
           <button type="button" className="atlas-button" onClick={() => setDialog('about')} aria-haspopup="dialog">
             <Info size={16} aria-hidden="true" /> 关于项目
+          </button>
+          <button type="button" className="atlas-button" onClick={() => setDialog('guide')} aria-haspopup="dialog">
+            <BookOpen size={16} aria-hidden="true" /> 使用攻略
           </button>
           <a className="atlas-button atlas-primary-button" href={campusHref({ place: selected?.id })}>
             <Box size={17} aria-hidden="true" /> 进入三维
@@ -414,6 +418,7 @@ export default function CampusMap() {
           </div>
         </aside>
       </div>
+      <CampusGuide open={dialog === 'guide'} onClose={() => setDialog(null)} />
       <ProjectAbout open={dialog === 'about'} onClose={() => setDialog(null)} onContribute={() => setDialog('contribution')} />
       <ContributionModal
         open={dialog === 'contribution'}

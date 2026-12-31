@@ -3,7 +3,7 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import type { CameraViewpoint, Landmark, LandmarksData, PlayerMode, Pose2D, TourKeyframe } from '../types';
 import { detectMobile } from '../hooks/useIsMobile';
 import type { PhysicsWorld } from './PhysicsWorld';
-import { PLAYER_CENTER_TO_FEET } from './playerCapsule';
+import { PLAYER_CAPSULE_RADIUS, PLAYER_CENTER_TO_FEET } from './playerCapsule';
 
 export type VirtualAction = 'forward' | 'back' | 'left' | 'right' | 'run' | 'jump';
 
@@ -11,6 +11,7 @@ export interface PlayerControllerCallbacks {
   onModeChange?: (mode: PlayerMode) => void;
   onTourStep?: (index: number, name: string) => void;
   onFootstep?: (sprint: boolean) => void;
+  onWalkRecovery?: (local: boolean) => void;
 }
 
 const EYE_HEIGHT = 1.65;
@@ -21,6 +22,14 @@ const RUN_STEP_RATE = 2.45;
 const MIN_STEP_SPEED = 0.12;
 const JUMP_SPEED = 5.4;
 const GRAVITY = 18;
+const SUPPORT_TOLERANCE = 0.24;
+const VOID_DROP_METERS = 1.4;
+const VOID_PROBE_INTERVAL_METERS = 0.5;
+const LANDING_PROBE_OFFSET = PLAYER_CAPSULE_RADIUS * 0.7;
+const LANDING_PROBE_OFFSETS = [
+  [0, 0], [LANDING_PROBE_OFFSET, 0], [-LANDING_PROBE_OFFSET, 0],
+  [0, LANDING_PROBE_OFFSET], [0, -LANDING_PROBE_OFFSET],
+] as const;
 const TOUR_BLEND_SECONDS = 1.8;
 const TOUR_HOLD_SECONDS = 3.5;
 const LOOK_SENSITIVITY = 0.0032;
@@ -96,6 +105,7 @@ export class PlayerController {
   private grounded = false;
   private readonly playerPos = new THREE.Vector3();
   private lastWalk: WalkPose | null = null;
+  private lastFallProbeY = Infinity;
   private stepPhase = 0;
   private bobOffset = 0;
   private readonly reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches ?? false;
@@ -122,6 +132,9 @@ export class PlayerController {
   private lastPointerX = 0;
   private lastPointerY = 0;
   private inputSuspended = false;
+  private freeLookEnabled = false;
+  private pointerLocked = false;
+  private pointerLockPending = false;
 
   private orbitTween: OrbitTween | null = null;
   private tour: TourState = {
@@ -214,10 +227,20 @@ export class PlayerController {
     return this.lookPointerId === pointerId && this.lookTravel >= LOOK_DRAG_DISTANCE;
   }
 
+  canUseFreeLook(): boolean {
+    return this.mode === 'walk' && this.freeLookEnabled && document.pointerLockElement !== undefined &&
+      typeof this.domElement.requestPointerLock === 'function';
+  }
+
+  setFreeLook(enabled: boolean): void {
+    this.freeLookEnabled = enabled;
+    if (!enabled) this.releasePointerLock();
+  }
+
   setInputSuspended(suspended: boolean): void {
     this.inputSuspended = suspended;
     this.controls.enabled = !suspended && this.mode === 'orbit';
-    if (suspended) this.onBlur();
+    if (suspended) this.onWindowBlur();
   }
 
   setWalkSpeedMultiplier(multiplier: number): void {
@@ -233,6 +256,7 @@ export class PlayerController {
       this.stepPhase = 0;
     }
     this.mode = mode;
+    if (mode !== 'walk') this.releasePointerLock();
     this.orbitTween = null;
     this.onBlur();
 
@@ -429,23 +453,67 @@ export class PlayerController {
   /** 物理步进之后同步相机（步行模式相机跟随胶囊体） */
   syncCamera(): void {
     if (this.mode !== 'walk' || !this.walking) return;
-    const translation = this.walking.body.translation();
-    this.playerPos.set(translation.x, translation.y - PLAYER_CENTER_TO_FEET, translation.z);
-    this.camera.position.set(
-      translation.x,
-      translation.y + (EYE_HEIGHT - PLAYER_CENTER_TO_FEET) + this.bobOffset,
-      translation.z,
-    );
+    const { x, y, z } = this.walking.body.translation();
+    this.playerPos.set(x, y - PLAYER_CENTER_TO_FEET, z);
+    if (this.grounded) this.rememberSupportedPose();
+    if (this.needsWalkRecovery() && !this.recoverWalk()) return;
+    this.camera.position.copy(this.playerPos);
+    this.camera.position.y += EYE_HEIGHT + this.bobOffset;
     this.camera.rotation.set(this.pitch, this.yaw, 0, 'YXZ');
+  }
 
-    if (this.playerPos.y < this.data.world_bounds.min[1] - 30) {
-      // 兜底：万一掉出世界边界，回到出生点
-      this.respawn(true);
+  private supportHeight(): number | null {
+    const { x, y, z } = this.playerPos;
+    return this.physics?.raycastGroundY(x, z, y + SUPPORT_TOLERANCE, 2 * SUPPORT_TOLERANCE) ?? null;
+  }
+
+  private rememberSupportedPose(): void {
+    const { x, y, z } = this.playerPos;
+    const last = this.lastWalk;
+    if (last && Math.hypot(x - last.x, y - last.y, z - last.z) < 0.16) {
+      last.yaw = this.yaw;
+      last.pitch = this.pitch;
+      return;
     }
+    const support = this.supportHeight();
+    if (support === null) return;
+    this.lastWalk = { x, y: support, z, yaw: this.yaw, pitch: this.pitch };
+    this.lastFallProbeY = Infinity;
+  }
+
+  private needsWalkRecovery(): boolean {
+    const physics = this.physics;
+    if (!physics) return false;
+    const { x, y, z } = this.playerPos;
+    const bottom = this.data.world_bounds.min[1] - 1;
+    if (y < bottom) return true;
+    if (this.grounded || this.velY >= 0 || !this.lastWalk || this.lastWalk.y - y < VOID_DROP_METERS ||
+        this.lastFallProbeY - y < VOID_PROBE_INTERVAL_METERS) return false;
+
+    this.lastFallProbeY = y;
+    // Do not catch ordinary jumps or a drop onto a lower floor or terrace.
+    // Probe the capsule footprint in case a step or ledge only supports one side.
+    const startY = y + 0.06;
+    return LANDING_PROBE_OFFSETS.every(([dx, dz]) =>
+      physics.raycastGroundY(x + dx, z + dz, startY, startY - bottom) === null);
+  }
+
+  private recoverWalk(): boolean {
+    this.onBlur();
+    const last = this.lastWalk;
+    if (last) {
+      this.placePlayer(last.x, last.y, last.z);
+    } else {
+      this.respawn(false);
+      if (!this.lastWalk) this.setMode('orbit');
+    }
+    this.callbacks.onWalkRecovery?.(last !== null);
+    return this.lastWalk !== null;
   }
 
   dispose(): void {
-    this.onBlur();
+    this.freeLookEnabled = false;
+    this.onWindowBlur();
     this.unbindEvents();
     this.controls.dispose();
   }
@@ -616,14 +684,6 @@ export class PlayerController {
       ? (movement.x * vx + movement.z * vz) / Math.hypot(vx, vz)
       : 0;
     this.updateStride(dt, moved, speed, running);
-
-    this.lastWalk = {
-      x: next.x,
-      y: next.y - PLAYER_CENTER_TO_FEET,
-      z: next.z,
-      yaw: this.yaw,
-      pitch: this.pitch,
-    };
   }
 
   private updateStride(dt: number, moved: number, speed: number, sprint: boolean): void {
@@ -716,6 +776,7 @@ export class PlayerController {
     this.walking.body.setNextKinematicTranslation(translation);
     this.velY = 0;
     this.grounded = false;
+    this.lastFallProbeY = Infinity;
     this.stepPhase = 0;
     this.bobOffset = 0;
     this.playerPos.set(x, feetY, z);
@@ -734,7 +795,7 @@ export class PlayerController {
     this.placePlayer(x, feetY, z);
     this.yaw = Math.atan2(-spawn.forward[0], -spawn.forward[2]);
     this.pitch = Math.asin(clamp(spawn.forward[1], -1, 1));
-    this.lastWalk = { x, y: feetY, z, yaw: this.yaw, pitch: this.pitch };
+    this.lastWalk = ground ? { x, y: feetY, z, yaw: this.yaw, pitch: this.pitch } : null;
     if (notify) {
       this.syncCamera();
     }
@@ -780,8 +841,14 @@ export class PlayerController {
   }
 
   private readonly onKeyDown = (event: KeyboardEvent): void => {
+    if (event.code === 'Escape' && this.pointerLocked) {
+      event.preventDefault();
+      this.releasePointerLock();
+      return;
+    }
     if (this.inputSuspended || document.hidden || event.isComposing || event.defaultPrevented ||
         event.ctrlKey || event.altKey || event.metaKey) return;
+    if (event.repeat && !this.keys.has(event.code)) return;
     const target = event.target;
     if (target instanceof HTMLElement &&
         (target.isContentEditable || target.closest('input, textarea, select, [role="textbox"]'))) return;
@@ -814,7 +881,12 @@ export class PlayerController {
   };
 
   private readonly onVisibilityChange = (): void => {
-    if (document.hidden) this.onBlur();
+    if (document.hidden) this.onWindowBlur();
+  };
+
+  private readonly onWindowBlur = (): void => {
+    this.onBlur();
+    this.releasePointerLock();
   };
 
   private readonly onPointerDown = (event: PointerEvent): void => {
@@ -828,6 +900,7 @@ export class PlayerController {
       return;
     }
     if (this.mode !== 'walk') return;
+    if (event.pointerType === 'mouse' && this.pointerLocked) return;
     if (this.lookPointerId !== null) return;
 
     // 触屏只接管右半屏滑动环顾：与左下角摇杆按 pointerId (touch.identifier) 完全隔离
@@ -843,10 +916,13 @@ export class PlayerController {
     } catch {
       // 某些环境下指针捕获可能失败，忽略即可
     }
+    if (event.pointerType === 'mouse' && event.button === 0 && this.canUseFreeLook()) {
+      this.requestFreeLook();
+    }
   };
 
   private readonly onPointerMove = (event: PointerEvent): void => {
-    if (!this.dragging || this.mode !== 'walk') return;
+    if (!this.dragging || this.mode !== 'walk' || (event.pointerType === 'mouse' && this.pointerLocked)) return;
     if (event.pointerId !== this.lookPointerId) return;
     const dx = event.clientX - this.lastPointerX;
     const dy = event.clientY - this.lastPointerY;
@@ -865,6 +941,48 @@ export class PlayerController {
     if (event.pointerId !== this.lookPointerId) return;
     this.releaseLookPointer(event.pointerId);
   };
+
+  private readonly onPointerLockChange = (): void => {
+    this.pointerLockPending = false;
+    const wasLocked = this.pointerLocked;
+    this.pointerLocked = document.pointerLockElement === this.domElement;
+    if (this.pointerLocked) {
+      if (!this.canUseFreeLook() || this.inputSuspended || document.hidden) {
+        this.releasePointerLock();
+      }
+      if (this.lookPointerId !== null) this.releaseLookPointer(this.lookPointerId);
+    } else if (wasLocked) {
+      this.onBlur();
+    }
+  };
+
+  private readonly onPointerLockError = (): void => {
+    this.pointerLockPending = false;
+  };
+
+  private readonly onLockedMouseMove = (event: MouseEvent): void => {
+    if (!this.pointerLocked || document.pointerLockElement !== this.domElement ||
+        this.inputSuspended || document.hidden || !this.canUseFreeLook()) return;
+    this.yaw -= event.movementX * LOOK_SENSITIVITY;
+    this.pitch = clamp(this.pitch - event.movementY * LOOK_SENSITIVITY, -1.45, 1.45);
+  };
+
+  private requestFreeLook(): void {
+    if (this.pointerLockPending || document.pointerLockElement) return;
+    this.pointerLockPending = true;
+    try {
+      // Newer browsers return a promise. Older ones report the result by event only.
+      Promise.resolve(this.domElement.requestPointerLock()).then(() => {
+        if (!this.canUseFreeLook() || this.inputSuspended || document.hidden) this.releasePointerLock();
+      }, this.onPointerLockError);
+    } catch {
+      this.onPointerLockError();
+    }
+  }
+
+  private releasePointerLock(): void {
+    if (document.pointerLockElement === this.domElement) document.exitPointerLock?.();
+  }
 
   private releaseLookPointer(pointerId: number): void {
     this.dragging = false;
@@ -893,8 +1011,11 @@ export class PlayerController {
   private bindEvents(): void {
     window.addEventListener('keydown', this.onKeyDown);
     window.addEventListener('keyup', this.onKeyUp);
-    window.addEventListener('blur', this.onBlur);
+    window.addEventListener('blur', this.onWindowBlur);
     document.addEventListener('visibilitychange', this.onVisibilityChange);
+    document.addEventListener('pointerlockchange', this.onPointerLockChange);
+    document.addEventListener('pointerlockerror', this.onPointerLockError);
+    document.addEventListener('mousemove', this.onLockedMouseMove);
     this.domElement.addEventListener('pointerdown', this.onPointerDown);
     this.domElement.addEventListener('pointermove', this.onPointerMove);
     this.domElement.addEventListener('pointerup', this.onPointerUp);
@@ -906,8 +1027,11 @@ export class PlayerController {
   private unbindEvents(): void {
     window.removeEventListener('keydown', this.onKeyDown);
     window.removeEventListener('keyup', this.onKeyUp);
-    window.removeEventListener('blur', this.onBlur);
+    window.removeEventListener('blur', this.onWindowBlur);
     document.removeEventListener('visibilitychange', this.onVisibilityChange);
+    document.removeEventListener('pointerlockchange', this.onPointerLockChange);
+    document.removeEventListener('pointerlockerror', this.onPointerLockError);
+    document.removeEventListener('mousemove', this.onLockedMouseMove);
     this.domElement.removeEventListener('pointerdown', this.onPointerDown);
     this.domElement.removeEventListener('pointermove', this.onPointerMove);
     this.domElement.removeEventListener('pointerup', this.onPointerUp);

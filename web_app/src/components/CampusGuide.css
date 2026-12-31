@@ -1,0 +1,5 @@
+.campus-guide h2 { display: flex; align-items: center; gap: 8px; }
+.campus-guide > p, .campus-guide dl { font-size: 14px; line-height: 1.65; }
+.campus-guide dl { display: grid; gap: 10px; margin-top: 12px; }
+.campus-guide dt { font-weight: 700; }
+.campus-guide dd { color: var(--atlas-muted); }

@@ -1,4 +1,4 @@
-import { Info, Map, MapPinned, RotateCcw } from 'lucide-react';
+import { BookOpen, Info, Map, MapPinned, RotateCcw } from 'lucide-react';
 import { resolveAssetUrl } from '../engine/assetUrl';
 import { useAppStore } from '../store/useAppStore';
 import './LoadingScreen.css';
@@ -8,10 +8,11 @@ const CAMPUS_COVER = resolveAssetUrl('assets/campus-cover-v25.jpg');
 
 type LoadingScreenProps = {
   onOpenAbout: () => void;
+  onOpenGuide: () => void;
   mapHref: string;
 };
 
-export function LoadingScreen({ onOpenAbout, mapHref }: LoadingScreenProps) {
+export function LoadingScreen({ onOpenAbout, onOpenGuide, mapHref }: LoadingScreenProps) {
   const phase = useAppStore((state) => state.phase);
   const progress = useAppStore((state) => state.progress);
   const label = useAppStore((state) => state.loadLabel);
@@ -59,6 +60,9 @@ export function LoadingScreen({ onOpenAbout, mapHref }: LoadingScreenProps) {
             </div>
           )}
           <div className="atlas-launch-links">
+            <button type="button" className="atlas-launch-about" aria-haspopup="dialog" onClick={onOpenGuide}>
+              <BookOpen size={16} aria-hidden="true" /> 使用攻略
+            </button>
             <a href={mapHref} className="atlas-launch-about">
               <Map size={15} aria-hidden="true" /> 校园平面图
             </a>

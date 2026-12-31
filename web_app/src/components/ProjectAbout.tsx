@@ -53,7 +53,7 @@ export function ProjectAbout({ open, onClose, onContribute }: ProjectAboutProps)
           </div>
 
           <p className="atlas-project-overview">
-            我是中山纪念中学的校友。受 Candy-985 的校园模型和 Sulflower314 的网页版启发，我从原网页项目创建了这个 fork，和校友一起用实拍、地图与记忆把校园一点点补回来。
+            我是中山纪念中学的校友，想让大家在浏览器里重走熟悉的校道。这个项目延续了 Candy-985 的校园模型和 Sulflower314 的网页漫游，依据校友的实拍、地图与回忆持续修订。
           </p>
 
           <a className="atlas-project-repository" href={FORK_URL} target="_blank" rel="noreferrer">

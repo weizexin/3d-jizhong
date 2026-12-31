@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { CampusGuide } from './components/CampusGuide';
 import { ContributionModal } from './components/ContributionModal';
 import { CampusRecovery } from './components/ErrorBoundary';
 import { FloatingLabels } from './components/FloatingLabels';
@@ -22,7 +23,9 @@ import { campusHref, readCampusLink } from './utils/campusLink';
 export default function App() {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const [contextLost, setContextLost] = useState(false);
-  const [dialog, setDialog] = useState<'contribution' | 'about' | null>(null);
+  const [entry] = useState(() => readCampusLink(window.location.href));
+  const [dialog, setDialog] = useState<'contribution' | 'about' | 'guide' | null>(() =>
+    entry.guide ? 'guide' : null);
   const phase = useAppStore((state) => state.phase);
   const toast = useAppStore((state) => state.toast);
   const engine = useAppStore((state) => state.engine);
@@ -31,7 +34,6 @@ export default function App() {
   const [walkStatus, setWalkStatus] = useState<WalkStatus>(null);
   const [referencePhoto, setReferencePhoto] = useState<File | null>(null);
   const referenceFile = useRef<HTMLInputElement>(null);
-  const [entry] = useState(() => readCampusLink(window.location.href));
   const flatMap = campusHref({
     view: 'map', place: selectedLandmark?.id ?? entry.place,
     route: selectedLandmark ? undefined : entry.route, reverse: entry.reverse,
@@ -85,6 +87,11 @@ export default function App() {
         useAppStore.getState().setTourStep(index, name);
       },
       onWalkStatus: setWalkStatus,
+      onWalkRecovery: (local) => {
+        const store = useAppStore.getState();
+        if (local) store.showToast('已回到附近安全地面');
+        else store.showToast(store.mode === 'orbit' ? '未找到安全地面，已切回鸟瞰' : '已回到校门安全起点');
+      },
     });
 
     const store = useAppStore.getState();
@@ -127,6 +134,7 @@ export default function App() {
         case '1': store.setMode('walk'); break;
         case '2': store.setMode('orbit'); break;
         case '3': store.setMode('tour'); break;
+        case '?': setDialog('guide'); break;
         case 'm': store.toggleAudio(); break;
         case 'l': store.toggleLabels(); break;
         case 'r': store.resetToGate(); break;
@@ -163,6 +171,7 @@ export default function App() {
           <TopBar
             onOpenContribution={() => setDialog('contribution')}
             onOpenAbout={() => setDialog('about')}
+            onOpenGuide={() => setDialog('guide')}
             onChooseReference={() => referenceFile.current?.click()}
             mapHref={flatMap}
           />
@@ -197,7 +206,8 @@ export default function App() {
         onClose={() => setDialog(null)}
       />
 
-      <LoadingScreen onOpenAbout={() => setDialog('about')} mapHref={flatMap} />
+      <CampusGuide open={dialog === 'guide'} onClose={() => setDialog(null)} />
+      <LoadingScreen onOpenAbout={() => setDialog('about')} onOpenGuide={() => setDialog('guide')} mapHref={flatMap} />
 
       {contextLost ? (
         <CampusRecovery title="校园画面暂时中断" description="正在等待图形环境恢复，也可以重新加载校园。" />

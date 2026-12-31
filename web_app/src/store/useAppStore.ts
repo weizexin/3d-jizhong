@@ -31,6 +31,7 @@ interface AppState {
   timeOfDay: TimeOfDayKey;
   qualityPreset: QualityPreset;
   walkSpeedMultiplier: number;
+  freeLook: boolean;
   showLabels: boolean;
   audioEnabled: boolean;
   fps: number;
@@ -55,6 +56,7 @@ interface AppState {
   applyModeFromEngine: (mode: PlayerMode) => void;
   setTimeOfDay: (key: TimeOfDayKey) => void;
   setQualityPreset: (preset: QualityPreset) => void;
+  setFreeLook: (enabled: boolean) => void;
   setWalkSpeedMultiplier: (multiplier: number) => void;
   toggleLabels: () => void;
   toggleAudio: () => void;
@@ -88,6 +90,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   timeOfDay: 'sunset',
   qualityPreset: detectMobile() ? 'balanced' : 'ultra',
   walkSpeedMultiplier: WALK_SPEED_RANGE.initial,
+  freeLook: false,
   showLabels: true,
   audioEnabled: false,
   fps: 0,
@@ -107,6 +110,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   engine: null,
 
   setEngine: (engine) => {
+    engine?.setFreeLook(get().freeLook);
     engine?.setWalkSpeedMultiplier(get().walkSpeedMultiplier);
     set({ engine });
   },
@@ -142,6 +146,11 @@ export const useAppStore = create<AppState>((set, get) => ({
     const walkSpeedMultiplier = Math.min(WALK_SPEED_RANGE.max, Math.max(WALK_SPEED_RANGE.min, multiplier));
     set({ walkSpeedMultiplier });
     get().engine?.setWalkSpeedMultiplier(walkSpeedMultiplier);
+  },
+
+  setFreeLook: (enabled) => {
+    get().engine?.setFreeLook(enabled);
+    set({ freeLook: enabled });
   },
 
   toggleLabels: () => set((state) => ({ showLabels: !state.showLabels })),
