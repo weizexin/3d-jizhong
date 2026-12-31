@@ -40,11 +40,13 @@ export function LandmarkCard() {
         </div>
         <p className="atlas-landmark-description jz-scroll jz-sheet-scroll">{landmark.description}</p>
         <div className="atlas-detail-actions">
-          <button type="button" className="atlas-button atlas-primary-button" onClick={handleWalk}>
-            <Footprints size={16} aria-hidden="true" /> 走到这里
-          </button>
+          {landmark.walk_pos ? (
+            <button type="button" className="atlas-button atlas-primary-button" onClick={handleWalk}>
+              <Footprints size={16} aria-hidden="true" /> 从这里开始走
+            </button>
+          ) : null}
           <button type="button" className="atlas-button" onClick={handleFly}>
-            <Compass size={16} aria-hidden="true" /> 鸟瞰
+            <Compass size={16} aria-hidden="true" /> 查看机位
           </button>
           <button type="button" className="atlas-button atlas-icon-button" onClick={() => setLandmarkPanel('landmarks')} aria-label="返回地标列表" title="返回地标列表">
             <ChevronLeft size={17} aria-hidden="true" />

@@ -5,7 +5,7 @@ import { createRequire } from 'node:module';
 import { basename, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gunzipSync } from 'node:zlib';
-import { decodePrimitive, loadDracoDecoder, readGlb } from './optimize-web-assets.mjs';
+import { decodePrimitive, loadDracoDecoder, readGlb, tryPackAcademyStartup } from './optimize-web-assets.mjs';
 import { verifyRearAnnexWallAlignment } from './verify-grade-one-rear-axis.mjs';
 
 const require = createRequire(import.meta.url);
@@ -112,8 +112,12 @@ function verifyAssets() {
     academies: 'academies_v50_collider.glb',
   })) {
     const packed = manifest.startup.colliders[kind].url;
-    assert(gunzipSync(readAsset(packed)).equals(readAsset(`colliders/${fallback}`)),
-      `压缩碰撞与回退 GLB 不一致 ${packed}`);
+    const colliderPath = `colliders/${fallback}`;
+    const contents = gunzipSync(readAsset(packed));
+    if (contents.equals(readAsset(colliderPath))) continue;
+    const lossless = kind === 'academies' ? tryPackAcademyStartup(resolve(assets, colliderPath)) : null;
+    assert(lossless?.equals(contents), `压缩碰撞与回退 GLB 不一致 ${packed}`);
+    console.log('学堂首屏碰撞经无损重打包验证，保留原始 GLB 回退');
   }
 
   verifyMinimap();
@@ -231,7 +235,7 @@ function verifyLandmarkGround(physics, { landmarks, spawn }) {
     ['girls_three', [1.55, 0.35]],
     ['staff_residence', [0.02, 0.47]],
     ['girls_dorm_one', [0.02, 0.41]],
-    ['motto_ascent', [0.02, 4.54]],
+    ...(!original.local_revision?.entry_walks_v23 ? [['motto_ascent', [0.02, 4.54]]] : []),
   ]);
   const shifted = [];
   const inheritedOffsets = [];
@@ -329,7 +333,30 @@ function verifyNamedWalks(routes, area, walks) {
   }
 }
 
-function verifyWideStair(routes, landmarks) {
+function scienceRoofRidge(draco) {
+  const { gltf, bin } = readGlb(resolve(assets, 'zones/academies_v50.glb'));
+  const roofMaterials = new Set(['理科楼青绿屋顶', '理科楼青绿瓦陇']);
+  const found = new Set();
+  const point = new Vector3();
+  let ridge = -Infinity;
+  visitSceneNodes(gltf, (node, transform) => {
+    if ((node.extras?.source_object ?? node.name) !== '12 高三理科楼 · 建筑') return;
+    for (const primitive of gltf.meshes[node.mesh]?.primitives ?? []) {
+      const material = gltf.materials?.[primitive.material]?.name;
+      if (!roofMaterials.has(material)) continue;
+      found.add(material);
+      const { positions } = decodePrimitive(draco, gltf, bin, primitive);
+      for (let offset = 0; offset < positions.length; offset += 3) {
+        point.fromArray(positions, offset).applyMatrix4(transform);
+        ridge = Math.max(ridge, point.y);
+      }
+    }
+  });
+  assert.equal(found.size, roofMaterials.size, '理科楼屋面或瓦陇缺少可见几何');
+  return ridge;
+}
+
+function verifyWideStair(routes, landmarks, draco) {
   const north = original.road_rework_stage.north_terrace_and_stairs.stairs;
   assert(north.clear_width_m >= 10, '理科楼宽梯净宽不足');
   assert.equal(north.wide_access_routes.length, 5, '理科楼宽梯缺少横向采样');
@@ -341,10 +368,15 @@ function verifyWideStair(routes, landmarks) {
     const landing = north.wide_access_routes.map((line) => interpolate(line[between], line[between + 1], 0.5));
     routes.both(`理科楼宽梯平台 ${flight + 1}`, landing, { tolerance: 0.44 });
   }
-  // 已确认的广场净高，以 v15 理科楼屋脊量测 16.778 米为参照。
   const plaza = landmarks.get('upper_plaza').walk_pos;
   const stair = landmarks.get('terrace_stairs').walk_pos;
-  assert(plaza[1] - 16.778 >= 8, '北区上层广场应比理科楼屋顶高至少 8 米');
+  const ridge = scienceRoofRidge(draco);
+  const offsets = [-0.6, 0, 0.6];
+  const heights = offsets.flatMap((dx) => offsets.map((dz) =>
+    routes.physics.raycastGroundY(plaza[0] + dx, plaza[2] + dz, plaza[1] + 0.4)));
+  assert(heights.every((height) => height !== null && height - ridge >= 8),
+    `北区上层广场应比理科楼屋顶高至少 8 米。屋脊 ${ridge}，平台 ${heights.join(', ')}`);
+  console.log(`北区上层广场九处踏面高出理科楼实模屋脊至少 ${(Math.min(...heights) - ridge).toFixed(3)} 米`);
   const connecting = [
     ...[...north.route].reverse(),
     [-387.8, stair[1], stair[2]], [-391.1, stair[1], stair[2]],
@@ -587,7 +619,7 @@ try {
   const routes = new RouteChecks(physics);
   const landmarks = new Map(data.landmarks.map((item) => [item.id, item]));
   const links = original.road_rework_stage.local_pedestrian_links;
-  verifyWideStair(routes, landmarks);
+  verifyWideStair(routes, landmarks, draco);
   console.log(`理科楼宽梯检查结束，累计通过 ${routes.completed} 条`);
   verifyBSeat(routes, landmarks);
   console.log(`男三 B 座路边入口检查结束，累计通过 ${routes.completed} 条`);
@@ -636,12 +668,16 @@ try {
     verifyNamedWalks(routes, '学堂门前石板与三级石阶', frontPaths);
   }
   const courtRoads = original.local_revision?.central_photo_roads_v22;
-  if (courtRoads) {
+  if (courtRoads && !original.local_revision?.central_junctions_v23) {
     verifyNamedWalks(routes, '旧科学馆篮球场', [
       { name: '场边顺坡', points_xyz_m: courtRoads.east_court_walk_xyz },
       { name: '缓坡至球场', points_xyz_m: courtRoads.court_entrance_xyz },
     ]);
   }
+  const revisedJunctions = original.local_revision?.central_junctions_v23;
+  if (revisedJunctions) verifyNamedWalks(routes, '中央三岔与球场', revisedJunctions.walks);
+  const entryWalks = original.local_revision?.entry_walks_v23;
+  if (entryWalks) verifyNamedWalks(routes, 'v23 地标接路', entryWalks);
   const canteenNoticeBoard = original.local_revision?.second_canteen_notice_board;
   if (canteenNoticeBoard) {
     verifyPavedRoads(routes, [canteenNoticeBoard.road]);

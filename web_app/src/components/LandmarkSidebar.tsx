@@ -12,6 +12,13 @@ import { useIsMobile } from '../hooks/useIsMobile';
 import { useAppStore } from '../store/useAppStore';
 import type { Landmark } from '../types';
 
+const LANDMARK_SEARCH_ALIASES: Record<string, readonly string[]> = {
+  grade_two: ['新综合楼', '综合楼'],
+  junior_academy: ['旧高二学堂'],
+  student_canteen_two: ['二饭', '第二饭堂', '第二食堂'],
+  planetarium_sundial: ['天象馆旁日冕', '天象馆旁日晷'],
+};
+
 function normalizeSearch(value: string) {
   return value.normalize('NFKC').toLowerCase();
 }
@@ -45,6 +52,7 @@ export function LandmarkSidebar() {
         const text = normalizeSearch([
           item.name, item.category, getCategoryLabel(category), item.description,
           getZoneLabel(item.zone), getZoneMarker(item.zone).label,
+          ...(LANDMARK_SEARCH_ALIASES[item.id] ?? []),
         ].join(' '));
         if (!terms.every((term) => text.includes(term))) continue;
       }

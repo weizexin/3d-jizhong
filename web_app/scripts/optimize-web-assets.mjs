@@ -11,7 +11,10 @@ import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
 import { gzipSync, gunzipSync } from 'node:zlib';
-import { MeshoptEncoder, MeshoptSimplifier } from 'meshoptimizer';
+import { MeshoptDecoder, MeshoptEncoder, MeshoptSimplifier } from 'meshoptimizer';
+import { packAcademyStartup } from './pack-academy-startup.mjs';
+
+await Promise.all([MeshoptDecoder.ready, MeshoptEncoder.ready]);
 
 const require = createRequire(import.meta.url);
 const __filename = fileURLToPath(import.meta.url);
@@ -78,11 +81,24 @@ function formatMB(bytes) {
   return `${(bytes / (1024 * 1024)).toFixed(2)} MiB`;
 }
 
-function writeCompressedGlb(directory, stem, glb) {
-  const compressed = gzipSync(glb, { level: 6 });
+function writeCompressedGlb(directory, stem, glb, alternate = null) {
+  let compressed = gzipSync(glb, { level: 6 });
+  if (alternate) {
+    const packed = gzipSync(alternate, { level: 6 });
+    if (packed.length < compressed.length) compressed = packed;
+  }
   const filename = `${stem}.${sha256Short(compressed)}.glb.gz`;
   fs.writeFileSync(path.join(directory, filename), compressed);
   return { filename, bytes: compressed.byteLength };
+}
+
+function tryPackAcademyStartup(filePath) {
+  try {
+    return packAcademyStartup(readGlb(filePath), decodePrimitive);
+  } catch (error) {
+    console.warn(`[startup] 学堂碰撞沿用原始 GLB 压缩：${error.message}`);
+    return null;
+  }
 }
 
 // The runtime contract is LandmarksData in src/types.ts. Keep survey records
@@ -105,14 +121,15 @@ function writeStartupAssets(rawLandmarks) {
   const filename = `landmarks.${sha256Short(landmarks)}.json`;
   fs.writeFileSync(path.join(OPT_DIR, filename), landmarks);
 
-  const collider = (stem) => {
-    const source = fs.readFileSync(path.join(ASSETS_DIR, 'colliders', `${stem}.glb`));
-    const packed = writeCompressedGlb(OPT_DIR, stem, source);
+  const collider = (stem, optimize = false) => {
+    const file = path.join(ASSETS_DIR, 'colliders', `${stem}.glb`);
+    const source = fs.readFileSync(file);
+    const packed = writeCompressedGlb(OPT_DIR, stem, source, optimize ? tryPackAcademyStartup(file) : null);
     return { url: `optimized/${packed.filename}`, bytes: packed.bytes };
   };
   return {
     landmarks: { url: `optimized/${filename}`, bytes: landmarks.byteLength },
-    colliders: { campus: collider('campus_collider'), academies: collider('academies_v50_collider') },
+    colliders: { campus: collider('campus_collider'), academies: collider('academies_v50_collider', true) },
   };
 }
 
@@ -269,8 +286,20 @@ function readRawAccessor(gltf, bin, accessorIndex, asUint32 = false) {
   const compSize = COMPONENT_SIZES[acc.componentType];
   const elemBytes = compCount * compSize;
   const stride = bv.byteStride || elemBytes;
-  const baseOffset = (bv.byteOffset || 0) + (acc.byteOffset || 0);
-  const dv = new DataView(bin.buffer, bin.byteOffset, bin.byteLength);
+  const compressed = bv.extensions?.EXT_meshopt_compression;
+  let data = bin;
+  let viewOffset = bv.byteOffset || 0;
+  if (compressed) {
+    const { buffer, byteOffset = 0, byteLength, byteStride, count, mode, filter } = compressed;
+    if (buffer !== 0 || byteOffset + byteLength > bin.byteLength || count * byteStride !== bv.byteLength) {
+      throw new Error('Invalid embedded Meshopt buffer view');
+    }
+    data = new Uint8Array(bv.byteLength);
+    MeshoptDecoder.decodeGltfBuffer(data, count, byteStride, bin.subarray(byteOffset, byteOffset + byteLength), mode, filter);
+    viewOffset = 0;
+  }
+  const baseOffset = viewOffset + (acc.byteOffset || 0);
+  const dv = new DataView(data.buffer, data.byteOffset, data.byteLength);
   const count = acc.count;
   const out = asUint32 ? new Uint32Array(count * compCount) : new Float32Array(count * compCount);
   const normalized = acc.normalized === true;
@@ -2068,7 +2097,7 @@ async function main() {
   console.log(`  Manifest: ${MANIFEST_PATH}`);
 }
 
-export { decodePrimitive, loadDracoDecoder, readGlb };
+export { decodePrimitive, loadDracoDecoder, readGlb, tryPackAcademyStartup };
 
 if (process.argv[1] && path.resolve(process.argv[1]) === __filename) {
   main().catch((err) => {

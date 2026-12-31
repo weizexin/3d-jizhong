@@ -1,6 +1,6 @@
 # 翠亨校园网页开发与模型说明
 
-[最新版公网入口](https://bi1wjd-imini-series.tail467cc3.ts.net:10000/project/3d-jizhong/) · [项目首页](../README.md)
+[最新版公网入口](https://campus.bi1wjd.tech/) · [备用入口](https://bi1wjd-imini-series.tail467cc3.ts.net:10000/project/3d-jizhong/) · [项目首页](../README.md)
 
 ## 运行与部署
 
@@ -24,7 +24,7 @@ Vite 将生产文件写入 `dist/`。构建时会同步 Draco 解码器。将 `d
 
 ## 发布资源
 
-[地标文件](public/assets/landmarks.json)保存 76 个地标、8 个巡游关键帧、入口点和校园边界。浏览器场景采用 Three.js 的右手坐标系，Y 轴向上。
+[地标文件](public/assets/landmarks.json)保存 101 个地标、8 个巡游关键帧、入口点和校园边界。浏览器场景采用 Three.js 的右手坐标系，Y 轴向上。地标的 `walk_pos` 是步行落脚点，`camera_pos` 和 `camera_target` 定义观景机位。
 
 | 资源 | 用途 |
 | --- | --- |
@@ -33,7 +33,7 @@ Vite 将生产文件写入 `dist/`。构建时会同步 Draco 解码器。将 `d
 | [小地图](public/assets/minimap_bg.png) | 校园俯视底图 |
 | [等高线](public/assets/terrain_contours.json) | 5 米间隔的可选地形图层，源自约 30 米高程格网 |
 
-首屏并行下载核心中轴和两份碰撞模型，外围模型下载与首屏解码重叠。移动端逐区解码外围模型。重新导出或拼接场景后，可运行[发布模型压缩脚本](scripts/compact-campus-glb.py)，移除最终场景引用不到的旧网格和资源。
+首屏先显示校园低精度预览，详细分块逐步加载。进入步行时检查地标和两份碰撞资源是否就绪。重新导出或拼接场景后，可运行[发布模型压缩脚本](scripts/compact-campus-glb.py)，移除最终场景引用不到的旧网格和资源。
 
 ```bash
 python3 scripts/compact-campus-glb.py public/assets /path/to/compact-assets
@@ -44,14 +44,15 @@ python3 scripts/compact-campus-glb.py public/assets /path/to/compact-assets
 ## 模型校核与重建入口
 
 - [校准校园比例](scripts/calibrate-campus-survey.py)、[校界裁切](scripts/clip-campus-boundary.py)与[重铺校道](scripts/revise-campus-roads.py)同步处理可视模型和碰撞。平面比例以第 31 版校园定位图、早期定向图和后续校友标注核对。
-- [西南坡地](scripts/grade-southwest-campus.py)结合已知场坪、校道与高程格网恢复坡地和接道。第三饭堂与高三理科楼的模型地坪高差约 30.2 米。
+- [西南坡地](scripts/grade-southwest-campus.py)结合已知场坪、校道与高程格网恢复坡地和接道。v23 发布验收读取理科楼可见屋脊以及男三上层广场的九个落脚面，核对至少 8 米的相对高差。
 - [庆龄广场](scripts/relocate-qingling-square.py)、[双池与附房](scripts/complete-swimming-complex.py)、[庆龄堂正面](scripts/refine-qingling-gym-facade.py)和[升旗台配套用房](scripts/add-flag-court-service-building.py)分别处理本版重点片区。 [泳池围栏与入口](scripts/enclose-swimming-complex.py)围合大小泳池，文科楼侧可穿过北端附房进入池区。
 - [学堂资产导出](scripts/export-v50-academies.py)、[牌坊连廊](scripts/connect-heritage-gate.py)和[地标更新](scripts/update-photo-landmarks.py)记录既有片区的生成入口。高二学堂以三跑楼梯连接一至三层。逸仙湖畔图书馆、书香园、香山书房、旧艺术馆和天象馆亦结合实拍校正。
 
-- [高二学堂立面修缮](scripts/patch-grade-two-finish.py)从现有可视 GLB 更新红砖、青瓦、檐廊板底、走廊地砖和窗框。随后运行[教室装修脚本](scripts/finish-academy-classrooms.py)，根据 v50 工程中的门窗与楼板定位高一 26 间、高二 24 间教室，输出可视 GLB、家具与窗户碰撞、地标及逐间定位记录。[树枝净空脚本](scripts/clear-academy-foliage.py)用这份定位记录裁去穿入教室的枝叶。
+- [高二学堂立面修缮](scripts/patch-grade-two-finish.py)更新红砖、青瓦、檐廊板底、走廊地砖和窗框。[教室装修脚本](scripts/finish-academy-classrooms.py)以 v50 工程的门窗与楼板为输入，当时定位高一 26 间、高二 24 间教室。v23 沿用 v19 后的高一布局，后部三排共 34 间，临桥前楼两层，后部教学楼三层。[树枝净空脚本](scripts/clear-academy-foliage.py)根据逐间定位记录裁去穿入教室的枝叶。
 - [学堂和湖岸实拍修缮](scripts/refine-academy-waterfront.py)更新学堂窗套、浅棕木匾与金字，补齐状元桥花箱及图书馆的临湖楼梯。[高二向书香园调位](scripts/align-grade-two-toward-garden.py)同步移动楼体、护栏碰撞和地标，将接道连接到原桥头。
 - [庆龄广场与旗台](scripts/refit-qingling-plaza-and-stairs.py)按现场红框铺设广场。在初中教学楼旁做 11.2 米进深的两段石阶，沿旧科学馆屋檐留出通道。[初中教学楼、旧科学馆和 L 形教学楼](scripts/align-middle-school-buildings.py)依据第 31 版确认图分栋建模。[校友楼和慕贞堂](scripts/align-v31-alumni-and-muzhen.py)分别落在图上对应的两个轮廓内。
-- [旧科学馆旁篮球场](scripts/align-old-science-courts.py)按最新红框将三片主场和两片小场集中在同一块校道围合地块。慕贞堂正门与牌坊同向，门前步道接原校道。
+- [中央篮球场和排球场](scripts/place-surveyed-central-courts.py)按卫星配准数据铺设三片篮球场和一条带两套线的排球场坪。[天象馆转盘侧三岔](scripts/shift-planetarium-road-fork.py)同步调整道路、旧引道和两处车道范围的碰撞。慕贞堂正门与牌坊同向，门前步道接原校道。
+- [临湖艺术厅屋面](scripts/revise-art-hall-roofs.py)依据卫星图调整椭圆主馆、白顶音乐楼、高架连廊及棕顶附体。外轮廓和屋面构件尺寸按照片估建。木廊的通行及高架连廊下净高用碰撞模型复测。
 - [男生三区 A 座](scripts/rebuild-boys-three-a-courtyard.py)保留约 39 米见方的六层回字结构，长边与第三饭堂平行，首层穿廊接原广场。[云顶路六场矩阵](scripts/raise-yunding-courts.py)按校友反馈将六场排成三列两排，公共场坪比饭堂门前低约 5 米，共用铺装与缓坡入口，外侧设挡墙和护栏。
 
 更新模型时，应同步核对地标、碰撞模型和小地图。具体脚本参数记录在各脚本入口中。坐标定位以确认图为准，楼层构件、局部高程和台阶尺寸结合现有资料估算。
@@ -59,7 +60,7 @@ python3 scripts/compact-campus-glb.py public/assets /path/to/compact-assets
 ## 重点片区
 
 - 旧校区中轴的前排两堂与牌坊正面齐线，中排两堂居于台地两侧，后排中轴是逸仙堂。牌坊与前排教学楼由两侧廊道相连。
-- 高一学堂的中庭留空。高二学堂大堂朝状元桥，院侧保留带护栏的连续走廊。搜索「高一学堂教室」或「高二学堂教室」，点「走到这里」可进入一楼教室。教室家具和摆放按实拍估建。高三理科楼和文科楼按轮廓分别建为四层和三层，场坪用缓坡相接。
+- 高一学堂的中庭留空。高二学堂大堂朝状元桥，院侧保留带护栏的连续走廊。搜索「高一学堂教室」或「高二学堂教室」，点「从这里开始走」可从教室落点进入。教室家具和摆放按实拍估建。高三理科楼和文科楼按轮廓分别建为四层和三层，场坪用缓坡相接。
 - 逸仙湖边的图书馆按一座连续建筑建模，包含弧形主体、横窗和临水楼梯塔。新科学馆位于兰溪湖西北侧陆地，入口坡道接状元桥北端。网球场附近主路保留分段台阶。
 - 书香园保留月洞门、雕像院、廊亭和石拱桥，香山书房装有分格玻璃。天象馆正门朝转盘，旧艺术馆沿街可见弧形砖墙和玻璃门厅。
 

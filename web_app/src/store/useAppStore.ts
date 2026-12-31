@@ -160,7 +160,7 @@ export const useAppStore = create<AppState>((set, get) => ({
 
   selectLandmark: (landmark, { fly = true } = {}) => {
     set({ selectedLandmark: landmark, landmarkPanel: 'detail' });
-    if (fly) get().engine?.flyToLandmark(landmark);
+    if (fly && get().mode !== 'walk') get().engine?.flyToLandmark(landmark);
   },
 
   clearSelection: () => set((state) => ({

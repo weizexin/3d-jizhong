@@ -31,7 +31,8 @@ if(direction==='decode'){
         for(const prim of file.gltf.meshes[node.mesh].primitives){
           assert.deepEqual(Object.keys(prim.attributes).sort(),['NORMAL','POSITION']);
           const {positions,normals,indices}=decodePrimitive(decoder,file.gltf,file.bin,prim);
-          result.push({positions:Array.from(positions),normals:Array.from(normals),indices:Array.from(indices)});
+          const material=file.gltf.materials[prim.material]?.name??'';
+          result.push({positions:Array.from(positions),normals:Array.from(normals),indices:Array.from(indices),material});
         }
       }
       for(const child of node.children??[]) walk(child,m);
@@ -40,7 +41,7 @@ if(direction==='decode'){
     return result;
   }
   const terrain=decode(target,(_,index)=>index===terrainIndex);
-  const roads=decode(road,node=>node.extras?.source_object==='复核路网 · 沥青路面');
+  const roads=decode(road,node=>/^复核路网 · 沥青路面(?:$| · )/u.test(node.extras?.source_object??''));
   assert.equal(terrain.length,cover.primitives.length);
   assert(roads.length>=2);
   writeFileSync(exchange,JSON.stringify({checksum,terrain,roads}));

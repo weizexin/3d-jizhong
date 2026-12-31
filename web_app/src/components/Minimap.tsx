@@ -35,7 +35,7 @@ function isTerrainContours(data: unknown): data is TerrainContours {
       && line.points.every((point) => Array.isArray(point) && point.length === 2 && point.every(Number.isFinite)));
 }
 
-/** 右下角 2D 校园俯视小地图：地标点 + 实时玩家位置与朝向扇形，点击地标一键传送 */
+/** 俯视小地图显示地标和玩家朝向，点击地标查看详情。 */
 export function Minimap() {
   const isMobile = useIsMobile();
   const mapVisible = useAppStore((state) => state.showMap);
@@ -348,7 +348,7 @@ export function Minimap() {
         onClick={handleClick}
         style={{ width, aspectRatio: `${width} / ${height}` }}
         className="atlas-minimap-canvas cursor-pointer rounded-md"
-        title="点击地标点飞抵"
+        title="点击地标点查看详情"
       />
       {contourStatus ? <p className="atlas-contour-status" role="status" title={visibleContours?.source}>{contourStatus}</p> : null}
     </section>

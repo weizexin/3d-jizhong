@@ -11,6 +11,7 @@ import type {
   ProjectedLandmark,
   QualityPreset,
   TimeOfDayKey,
+  WalkStatus,
   ZoneId,
   ZoneStatus,
 } from '../types';
@@ -46,7 +47,7 @@ export interface WorldEngineCallbacks {
   onFps?: (fps: number) => void;
   onModeChange?: (mode: PlayerMode) => void;
   onTourStep?: (index: number, name: string) => void;
-  onWalkStatus?: (status: 'loading' | 'error' | null) => void;
+  onWalkStatus?: (status: WalkStatus) => void;
 }
 
 export const ZONE_ASSETS: Record<ZoneId, string> = {
@@ -1340,7 +1341,9 @@ export class WorldEngine {
   }
 
   walkToLandmark(landmark: Landmark): void {
-    this.runWalkAction((player) => player.walkToLandmark(landmark));
+    this.runWalkAction((player) => {
+      if (!player.walkToLandmark(landmark)) this.callbacks.onWalkStatus?.('unavailable');
+    });
   }
 
   resetToGate(): void {

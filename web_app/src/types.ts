@@ -3,6 +3,7 @@
 export type TimeOfDayKey = 'morning' | 'noon' | 'sunset' | 'night';
 
 export type PlayerMode = 'orbit' | 'walk' | 'tour';
+export type WalkStatus = 'loading' | 'error' | 'unavailable' | null;
 export type QualityPreset = 'smooth' | 'balanced' | 'ultra';
 
 export type ZoneId = 'zone_01_heritage_core' | 'zone_02_campus_modern' | 'zone_03_foliage';
@@ -20,6 +21,7 @@ export interface Landmark {
   position: Vec3Tuple;
   camera_pos: Vec3Tuple;
   camera_target: Vec3Tuple;
+  /** 步行落点的脚底坐标。 */
   walk_pos?: Vec3Tuple;
   description: string;
 }

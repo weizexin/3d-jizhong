@@ -12,6 +12,7 @@ import { TopBar } from './components/TopBar';
 import { WalkHints } from './components/WalkHints';
 import { WorldEngine } from './engine/WorldEngine';
 import { useAppStore } from './store/useAppStore';
+import type { WalkStatus } from './types';
 
 export default function App() {
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -21,7 +22,7 @@ export default function App() {
   const engine = useAppStore((state) => state.engine);
   const audioEnabled = useAppStore((state) => state.audioEnabled);
   const selectedLandmark = useAppStore((state) => state.selectedLandmark);
-  const [walkStatus, setWalkStatus] = useState<'loading' | 'error' | null>(null);
+  const [walkStatus, setWalkStatus] = useState<WalkStatus>(null);
 
   useEffect(() => {
     const container = containerRef.current;

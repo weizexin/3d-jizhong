@@ -1,7 +1,7 @@
 import { Camera, Compass, Footprints, Play, RotateCcw } from 'lucide-react';
 import { useIsMobile } from '../hooks/useIsMobile';
 import { useAppStore } from '../store/useAppStore';
-import type { PlayerMode } from '../types';
+import type { PlayerMode, WalkStatus } from '../types';
 
 const MODES = [
   { key: 'orbit', label: '鸟瞰', shortcut: '2', icon: Compass },
@@ -9,7 +9,13 @@ const MODES = [
   { key: 'tour', label: '巡游', shortcut: '3', icon: Play },
 ] satisfies { key: PlayerMode; label: string; shortcut: string; icon: typeof Compass }[];
 
-export function ModeSwitcher({ walkStatus }: { walkStatus: 'loading' | 'error' | null }) {
+const WALK_STATUS_LABEL = {
+  loading: '正在准备步行…',
+  error: '步行加载失败，请再次尝试',
+  unavailable: '这个地标暂无可用的步行落点',
+} satisfies Record<NonNullable<WalkStatus>, string>;
+
+export function ModeSwitcher({ walkStatus }: { walkStatus: WalkStatus }) {
   const isMobile = useIsMobile();
   const mode = useAppStore((state) => state.mode);
   const setMode = useAppStore((state) => state.setMode);
@@ -38,7 +44,7 @@ export function ModeSwitcher({ walkStatus }: { walkStatus: 'loading' | 'error' |
       </nav>
       {walkStatus ? (
         <p className="atlas-surface atlas-tour-step" role="status">
-          {walkStatus === 'loading' ? '正在准备步行…' : '步行加载失败，请再次尝试'}
+          {WALK_STATUS_LABEL[walkStatus]}
         </p>
       ) : null}
       {mode === 'tour' && tourStep ? (

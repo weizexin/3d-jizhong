@@ -246,13 +246,9 @@ export class PlayerController {
     this.callbacks.onModeChange?.(mode);
   }
 
-  /** Orbit 模式平滑飞抵；Walk 模式射线定位安全地面后传送 */
+  /** 切换到鸟瞰模式并平滑飞抵地标机位 */
   flyToLandmark(landmark: Landmark): void {
-    if (this.mode === 'walk') {
-      this.teleportNearLandmark(landmark);
-      return;
-    }
-    if (this.mode === 'tour') {
+    if (this.mode !== 'orbit') {
       this.setMode('orbit');
     }
 
@@ -269,13 +265,35 @@ export class PlayerController {
     };
   }
 
-  /** 切换到步行模式并传送到地标附近 */
-  walkToLandmark(landmark: Landmark): void {
-    if (!this.walking) return;
+  /** 从地标指定的步行落点开始漫游 */
+  walkToLandmark(landmark: Landmark): boolean {
+    const walk = landmark.walk_pos;
+    if (!this.walking || !walk) return false;
+    const [x, y, z] = walk;
+    const ground = this.physics?.findSafeGround(x, z, y + 0.5);
+    // 允许现有坡道和门槛的小幅偏差，防止向下射线落到另一层。
+    if (!ground || Math.abs(ground.y - y) > 0.75 || Math.hypot(ground.x - x, ground.z - z) > 1.55) return false;
     if (this.mode !== 'walk') {
       this.setMode('walk');
     }
-    this.teleportNearLandmark(landmark);
+    this.placePlayer(ground.x, ground.y, ground.z);
+    for (const [targetX, , targetZ] of [landmark.position, landmark.camera_target]) {
+      const dx = targetX - ground.x;
+      const dz = targetZ - ground.z;
+      if (Math.hypot(dx, dz) <= 0.5) continue;
+      this.yaw = Math.atan2(-dx, -dz);
+      break;
+    }
+    this.pitch = 0.06;
+    this.lastWalk = {
+      x: ground.x,
+      y: ground.y,
+      z: ground.z,
+      yaw: this.yaw,
+      pitch: this.pitch,
+    };
+    this.syncCamera();
+    return true;
   }
 
   /** 重置回牌坊：Orbit 飞抵牌坊机位，其余模式回到出生点步行视角 */
@@ -663,28 +681,6 @@ export class PlayerController {
     if (notify) {
       this.syncCamera();
     }
-  }
-
-  private teleportNearLandmark(landmark: Landmark): void {
-    const [cx, cy, cz] = landmark.walk_pos ?? landmark.camera_pos;
-    const ground = this.physics?.findSafeGround(cx, cz, cy + 0.5);
-    if (!ground) return;
-
-    this.placePlayer(ground.x, ground.y, ground.z);
-    const dx = landmark.position[0] - ground.x;
-    const dz = landmark.position[2] - ground.z;
-    if (Math.hypot(dx, dz) > 0.5) {
-      this.yaw = Math.atan2(-dx, -dz);
-    }
-    this.pitch = 0.06;
-    this.lastWalk = {
-      x: ground.x,
-      y: ground.y,
-      z: ground.z,
-      yaw: this.yaw,
-      pitch: this.pitch,
-    };
-    this.syncCamera();
   }
 
   private interruptTour(): void {
