@@ -1,4 +1,4 @@
-# 中山纪念中学网页开发与模型说明
+# 漫游纪中开发与模型说明
 
 [最新版公网入口](https://campus.bi1wjd.tech/) · [项目首页](../README.md)
 
@@ -48,7 +48,7 @@ sudo -u jizhong-campus-origin python3 /srv/jizhong-campus/service/review_contrib
 
 ## 发布资源
 
-[地标文件](public/assets/landmarks.json)保存 101 个地标、8 个巡游关键帧、入口点和校园边界。浏览器场景采用 Three.js 的右手坐标系，Y 轴向上。地标的 `walk_pos` 是步行落脚点，`camera_pos` 和 `camera_target` 定义观景机位。
+[地标文件](public/assets/landmarks.json)保存 105 个地标、8 个巡游关键帧、入口点和校园边界。浏览器场景采用 Three.js 的右手坐标系，Y 轴向上。地标的 `walk_pos` 是步行落脚点，`camera_pos` 和 `camera_target` 定义观景机位。
 
 | 资源 | 用途 |
 | --- | --- |
@@ -70,6 +70,7 @@ python3 scripts/compact-campus-glb.py public/assets /path/to/compact-assets
 - [校准校园比例](scripts/calibrate-campus-survey.py)、[校界裁切](scripts/clip-campus-boundary.py)与[重铺校道](scripts/revise-campus-roads.py)同步处理可视模型和碰撞。平面比例以第 31 版校园定位图、早期定向图和后续校友标注核对。
 - [西南坡地](scripts/grade-southwest-campus.py)结合已知场坪、校道与高程格网恢复坡地和接道。v23 发布验收读取理科楼可见屋脊以及男三上层广场的九个落脚面，核对至少 8 米的相对高差。
 - [庆龄广场](scripts/relocate-qingling-square.py)、[双池与附房](scripts/complete-swimming-complex.py)、[庆龄堂正面](scripts/refine-qingling-gym-facade.py)和[升旗台配套用房](scripts/add-flag-court-service-building.py)分别处理本版重点片区。 [泳池围栏与入口](scripts/enclose-swimming-complex.py)围合大小泳池，文科楼侧可穿过北端附房进入池区。
+- [三饭堂宽梯重建](scripts/rebuild-five-north-landings.py)从宽梯修订前的资产重新生成六跑五平台、花坛和两侧坡地，同时更新通行碰撞、地标接路和二维导览路径。
 - [学堂资产导出](scripts/export-v50-academies.py)、[牌坊连廊](scripts/connect-heritage-gate.py)和[地标更新](scripts/update-photo-landmarks.py)记录既有片区的生成入口。高二学堂的中部贴墙楼梯和西南后梯可从一楼走到四楼，临状元桥前楼为两层。逸仙湖畔图书馆、书香园、香山书房、旧艺术馆和天象馆亦结合实拍校正。
 
 - [高二学堂立面修缮](scripts/patch-grade-two-finish.py)更新红砖、青瓦、檐廊板底、走廊地砖和窗框。[教室装修脚本](scripts/finish-academy-classrooms.py)以 v50 工程的门窗与楼板为输入，当时定位高一 26 间、高二 24 间教室。v23 沿用 v19 后的高一布局，后部三排共 34 间，临桥前楼两层，后部教学楼三层。[树枝净空脚本](scripts/clear-academy-foliage.py)根据逐间定位记录裁去穿入教室的枝叶。

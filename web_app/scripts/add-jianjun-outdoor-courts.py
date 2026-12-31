@@ -1,10 +1,9 @@
-"""Add Jianjun Gym's five surveyed outdoor courts to a candidate render/collider pair."""
+"""Build one continuous level for Jianjun Gym and its five surveyed outdoor courts."""
 
 from argparse import ArgumentParser
 from importlib import import_module
 import json
 from pathlib import Path
-from statistics import median
 import sys
 from tempfile import TemporaryDirectory
 
@@ -12,6 +11,7 @@ import bpy
 from mathutils import Vector
 from shapely import union_all
 from shapely.geometry import Point, Polygon, box
+from shapely.ops import nearest_points
 
 parser = ArgumentParser(description=__doc__)
 for name in ('source', 'output', 'scripts', 'map'):
@@ -71,60 +71,62 @@ def grade_samples(shape, height):
     ]
 
 
-def floor_mesh(shapes, plates, levels, edit, height):
+def floor_mesh(terrace, level, edit, height, edge_cover):
     mesh = geometry.Mesh()
     edge = edit.boundary
-    for plate, keys, level in zip(plates, groups, levels):
-        flat = lambda _x, _y: level
-        for coords in flag.terrain_triangles(plate.difference(union_all([shapes[key] for key in keys]))):
-            flag.add_face(mesh, coords, flat, 'walkway')
-        for key in keys:
-            for coords in flag.terrain_triangles(shapes[key]):
-                flag.add_face(mesh, coords, flat, 'court_outer')
+    flat = lambda _x, _y: level
+    for coords in flag.terrain_triangles(terrace):
+        flag.add_face(mesh, coords, flat, 'walkway')
 
     def blend(x, y):
         point = Point(x, y)
-        distances = [point.distance(plate) for plate in plates]
-        nearest = min(distances)
+        nearest = point.distance(terrace)
         available = point.distance(edge)
-        weights = [(0.015 + distance)**-2 for distance in distances]
-        floor = sum(level * weight for level, weight in zip(levels, weights)) / sum(weights)
         target = height(x, y)
         if target is None:
             nearby = [height(x + dx, y + dy) for dx, dy in [(-1, 0), (1, 0), (0, -1), (0, 1)]]
-            target = next((value for value in nearby if value is not None), floor)
+            target = next((value for value in nearby if value is not None), level)
         limit = nearest + available
         weight = northwest.smooth(nearest / limit) if limit > .0001 else 0
-        return floor + (target - floor) * weight
+        return level + (target - level) * weight
 
-    ramps = edit.difference(union_all(plates)).simplify(.001, preserve_topology=True)
+    ramps = edit.difference(terrace).simplify(.001, preserve_topology=True)
     for coords in flag.terrain_triangles(ramps):
         flag.add_face(mesh, coords, blend, 'ground')
+    if edge_cover is not None:
+        def fit_overlap(x, y):
+            if edit.covers(Point(x, y)):
+                return blend(x, y) + .018
+            return (height(x, y) or blend(x, y)) + .018
+
+        for coords in flag.terrain_triangles(edge_cover):
+            if all(height(x, y) is not None for x, y in coords):
+                flag.add_face(mesh, coords, fit_overlap, 'ground')
     return mesh
 
 
-def sports_geometry(shapes, levels, collision):
+def sports_geometry(shapes, level, collision):
     drawing = geometry.Mesh()
     checks = []
-    for keys, level in zip(groups, levels):
-        for key in keys:
-            points = [Vector(point) for point in list(shapes[key].exterior.coords)[:-1]]
-            frame, length, width = northwest.sports_frame(geometry, northwest.Outline(points))
-            if not collision:
-                northwest.basketball(geometry, drawing, frame, length, width, level)
-            posts = [frame.point(sign * length * .485, 0, level) for sign in (-1, 1)]
-            if collision:
-                for post in posts:
-                    geometry.tube(drawing, post, post + Vector((0, 0, 3.61)), .084, 'hoop', 8)
-            checks.append((key, frame.point(0, 0, level), length, width, posts))
+    for key in court_ids:
+        points = [Vector(point) for point in list(shapes[key].exterior.coords)[:-1]]
+        frame, length, width = northwest.sports_frame(geometry, northwest.Outline(points))
+        if not collision:
+            drawing.polygon(points, level + .003, 'court_outer')
+            northwest.basketball(geometry, drawing, frame, length, width, level)
+        posts = [frame.point(sign * length * .485, 0, level) for sign in (-1, 1)]
+        if collision:
+            for post in posts:
+                geometry.tube(drawing, post, post + Vector((0, 0, 3.61)), .084, 'hoop', 8)
+        checks.append((key, frame.point(0, 0, level), length, width, posts))
     return drawing, checks
 
 
-def graft_increment(relative, scratch, shapes, plates, levels, edit, height, collision):
+def graft_increment(relative, scratch, shapes, terrace, level, edit, height, edge_cover, collision):
     document, payload, scene = import_match(relative, scratch, source_names.__contains__)
     grounds = list(scene.objects)
-    replacement_geometry = floor_mesh(shapes, plates, levels, edit, height)
-    details, checks = sports_geometry(shapes, levels, collision)
+    replacement_geometry = floor_mesh(terrace, level, edit, height, None if collision else edge_cover)
+    details, checks = sports_geometry(shapes, level, collision)
     keep_region = box(-3000, -3000, 3000, 3000).difference(edit)
     for obj in grounds:
         name = clip.mesh_name(obj)
@@ -139,7 +141,7 @@ def graft_increment(relative, scratch, shapes, plates, levels, edit, height, col
         northwest.TINTS['walkway'] = ('建军馆室外场混凝土', (.41, .415, .389), .87)
         materials = northwest.materials()
         skins = {key: bpy.data.materials.get(northwest.TINTS[key][0]) or value for key, value in materials.items()}
-    ground = replacement_geometry.object(scene, label + '两排场坪与边坡', skins)
+    ground = replacement_geometry.object(scene, label + '馆前同层场坪与边坡', skins)
     if not collision:
         for polygon, material in zip(ground.data.polygons, replacement_geometry.materials):
             polygon.use_smooth = material == 'ground'
@@ -173,9 +175,13 @@ def graft_increment(relative, scratch, shapes, plates, levels, edit, height, col
     return final_bytes, checks
 
 
-def record(metadata, checks, shapes, levels, road_distance, gym_distance):
+def record(metadata, checks, shapes, level, terrace, entrance, meeting, road_distance, gym_distance):
     assert not any(item['id'] == 'jianjun_outdoor_basketball' for item in metadata['landmarks'])
     position = flag.xyz(checks[3][1])
+    gym = next(item for item in metadata['landmarks'] if item['id'] == 'jianjun_gym')
+    gym['walk_pos'] = [entrance.x, level, -entrance.y]
+    gym['blender_walk_pos'] = [entrance.x, entrance.y, level]
+    gym['description'] = '位于西北运动区，馆前入口与旁边五片室外篮球场在同一层场坪。'
     metadata['landmarks'].append({
         'id': 'jianjun_outdoor_basketball', 'name': '建军篮球馆外篮球场',
         'category': 'sports', 'zone': 'zone_02_campus_modern',
@@ -183,13 +189,17 @@ def record(metadata, checks, shapes, levels, road_distance, gym_distance):
         'position': position, 'walk_pos': position,
         'camera_pos': [position[0] - 42, position[1] + 33, position[2] + 50],
         'camera_target': position,
-        'description': '建军篮球馆旁的独立室外球场，按卫星图和校园定位图分作两片和三片两排。',
+        'description': '建军篮球馆外两排共五片篮球场。球场与馆前入口在同一层场坪。',
         'survey': {'footprints': list(court_ids), 'map_version': 31},
     })
     data = {
         'source': '用户提供的卫星图，校园定位图第31版球场轮廓，OpenStreetMap ODbL',
-        'grade_source': '发布模型可见地表两排各自中位标高，现场绝对标高待核',
-        'terrace_y_m': levels,
+        'grade_source': '校友确认同层，馆外旧步行锚附近既有基脚外沿实模射线定标',
+        'terrace_y_m': [level, level],
+        'level_y_m': level,
+        'terrace_outline_xz_m': flag.outline(terrace),
+        'gym_entry_xz_m': [round(entrance.x, 5), round(-entrance.y, 5)],
+        'gym_edge_reference_xyz_m': [round(meeting.x, 5), level, round(-meeting.y, 5)],
         'clearance_from_gym_m': round(gym_distance, 3),
         'clearance_from_asphalt_m': round(road_distance, 3),
         'courts': [{
@@ -210,9 +220,8 @@ def main():
     args.output.mkdir(parents=True, exist_ok=True)
     metadata = json.loads((args.source / 'landmarks.json').read_text(encoding='utf-8'))
     shapes = source_shapes(metadata)
-    plates = [union_all([shapes[key] for key in keys]).convex_hull.buffer(.6, join_style='mitre') for keys in groups]
-    surfaces = union_all(plates)
-    assert not plates[0].intersects(plates[1])
+    surfaces = union_all([shapes[key] for key in court_ids])
+    campus = Polygon([(x, -z) for x, z in metadata['world_bounds']['campus_outline']]).buffer(0)
     with TemporaryDirectory(dir=args.output) as folder:
         scratch = Path(folder)
         _, _, scene = import_match(flag.ROAD, scratch, lambda name: '沥青路面' in name)
@@ -222,15 +231,26 @@ def main():
         gym = surface_outline(obj for obj in scene.objects if '建军大球馆' in clip.mesh_name(obj))
         assert gym.area > 900 and not surfaces.intersects(gym)
         height = flag.elevation_sampler([obj for obj in scene.objects if clip.mesh_name(obj) in source_names])
-        levels = [round(median(grade_samples(plate, height)), 2) for plate in plates]
-        print('LEVELS', levels, 'gym buffer', surfaces.distance(gym), 'road buffer', surfaces.distance(road), flush=True)
-        reserve = union_all([gym.buffer(.18), road.buffer(.2), *[shapes[key] for key in other_ids]])
-        edit = union_all([plate.buffer(13, quad_segs=6) for plate in plates]).difference(reserve)
-        assert edit.covers(surfaces)
+        x, _, z = next(item['walk_pos'] for item in metadata['landmarks'] if item['id'] == 'jianjun_gym')
+        entrance = Point(x, -z)
+        meeting = nearest_points(entrance, gym.boundary)[1]
+        level = round(height(meeting.x, meeting.y), 3)
+        unconfirmed = union_all([shapes[key] for key in other_ids])
+        terrace = union_all([surfaces, gym, entrance.buffer(2.0)]).convex_hull.buffer(.8, join_style='mitre')
+        # The reserved outlines have no playable surfaces or markings in this model.
+        terrace = terrace.difference(unconfirmed)
+        assert terrace.geom_type == 'Polygon' and terrace.covers(surfaces) and terrace.covers(entrance)
+        assert not terrace.intersects(road)
+        edit = terrace.buffer(24, quad_segs=8).intersection(campus).difference(road.buffer(.2))
+        assert edit.covers(terrace), (terrace.difference(edit).area, terrace.bounds, edit.bounds)
+        # Cover sub-centimetre cracks between independently quantized, cut terrain meshes.
+        edge_cover = edit.boundary.buffer(.42).intersection(campus).difference(road.buffer(.2)).difference(terrace)
+        print('LEVEL', level, 'entry', entrance, 'existing base tie', meeting,
+              'court buffer to gym', surfaces.distance(gym), 'plate buffer to road', terrace.distance(road), flush=True)
         for relative, collision in [(flag.VISUAL, False), (flag.COLLIDER, True)]:
-            result, checks = graft_increment(relative, scratch, shapes, plates, levels, edit, height, collision)
+            result, checks = graft_increment(relative, scratch, shapes, terrace, level, edit, height, edge_cover, collision)
             clip.update_stats(metadata['export_stats'], relative.name, result, glb.read_glb(result)[0])
-        record(metadata, checks, shapes, levels, surfaces.distance(road), surfaces.distance(gym))
+        record(metadata, checks, shapes, level, terrace, entrance, meeting, terrace.distance(road), surfaces.distance(gym))
     clip.write_json(args.output / 'landmarks.json', metadata)
 
 

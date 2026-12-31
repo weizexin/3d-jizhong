@@ -1,0 +1,153 @@
+import assert from 'node:assert/strict';
+import { mkdir } from 'node:fs/promises';
+import { createRequire } from 'node:module';
+import { resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { parseArgs } from 'node:util';
+
+const { values } = parseArgs({
+  options: {
+    origin: { type: 'string' },
+    output: { type: 'string' },
+    playwright: { type: 'string' },
+    chromium: { type: 'string' },
+  },
+});
+const { origin, output } = values;
+assert(origin && output, '用法：npm run verify:ui -- --origin 站点地址 --output 截图目录');
+await mkdir(output, { recursive: true });
+const desktop = { width: 1440, height: 900 };
+const mobile = { width: 320, height: 568 };
+const require = createRequire(import.meta.url);
+const { chromium } = values.playwright
+  ? await import(pathToFileURL(resolve(values.playwright)).href)
+  : require('playwright-core');
+const browser = await chromium.launch({
+  executablePath: values.chromium,
+  args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--disable-dev-shm-usage'],
+});
+
+async function testMap(name, viewport) {
+  const isMobile = viewport === mobile;
+  const context = await browser.newContext({ viewport, isMobile, hasTouch: isMobile });
+  const page = await context.newPage();
+  const session = await context.newCDPSession(page);
+  if (isMobile) {
+    await session.send('Network.enable');
+    await session.send('Network.emulateNetworkConditions', {
+      offline: false, latency: 300, downloadThroughput: 115000, uploadThroughput: 35000,
+      connectionType: 'cellular3g',
+    });
+  }
+  const requests = [];
+  const errors = [];
+  page.on('request', (request) => requests.push(request.url()));
+  page.on('pageerror', (error) => errors.push(error.message));
+  try {
+    const openedAt = performance.now();
+    await page.goto(new URL(isMobile ? '/project/3d-jizhong/?view=map' : '?view=map', origin).href);
+    await page.getByRole('heading', { name: '漫游纪中' }).waitFor();
+    const search = page.getByRole('searchbox', { name: '搜索地点' });
+    const searchReady = Math.round(performance.now() - openedAt);
+    await search.fill('二饭');
+    await page.getByRole('button', { name: '学生第二餐厅', exact: true }).click();
+    const place = new URL(page.url()).searchParams.get('place');
+    assert.equal(place, 'student_canteen_two');
+    await page.getByRole('heading', { name: '学生第二餐厅' }).waitFor();
+    await page.getByRole('button', { name: '分享地点' }).click();
+    let dialog = page.getByRole('dialog', { name: '分享地点' });
+    assert.equal(await dialog.getByRole('textbox').inputValue(), page.url());
+    await dialog.getByRole('button', { name: '关闭分享' }).click();
+    await page.getByRole('button', { name: '关于项目' }).click();
+    dialog = page.getByRole('dialog', { name: '关于项目' });
+    assert.match(await dialog.innerText(), /我是中山纪念中学的校友/);
+    await dialog.getByRole('heading', { name: '目前最缺的照片和资料' }).waitFor();
+    await dialog.getByRole('button', { name: '补充资料' }).click();
+    dialog = page.getByRole('dialog', { name: '补充校园资料' });
+    await page.waitForFunction(() => document.querySelector('input[placeholder="例如艺术厅侧门"]')?.value === '学生第二餐厅');
+    assert.equal(await dialog.getByPlaceholder('例如艺术厅侧门').inputValue(), '学生第二餐厅');
+    await page.keyboard.press('Escape');
+
+    await page.getByRole('button', { name: '放大' }).click();
+    await page.getByRole('button', { name: '查看全校范围' }).click();
+    assert(!requests.some((url) => url.includes('terrain_contours.json')));
+    await page.getByRole('button', { name: '等高线', exact: true }).click();
+    await page.getByText('等高距 5 米', { exact: true }).waitFor();
+    await page.getByRole('button', { name: '步行导览' }).click();
+    await page.getByRole('button', { name: /理科楼宽梯至男三广场/ }).click();
+    await page.getByRole('link', { name: /理科楼侧梯脚/ }).waitFor();
+    await page.getByRole('button', { name: '反向查看' }).click();
+    const walkUrl = new URL(await page.getByRole('link', { name: '从起点开始走' }).getAttribute('href'));
+    assert.equal(walkUrl.searchParams.get('direction'), 'reverse');
+    assert.equal(walkUrl.searchParams.get('walk'), '1');
+    const guideUrl = page.url();
+    await page.reload();
+    assert.equal(await page.locator('.campus-flat-route-stops li a').first().innerText(), '男生三区上层广场');
+    assert.equal(page.url(), guideUrl);
+    await page.locator('.campus-flat-map-status').waitFor({ state: 'hidden' });
+    assert(requests.some((url) => url.includes('minimap_bg.webp')));
+    const forbidden = requests.filter((url) => /(?:\.glb(?:\.gz)?(?:\?|$)|PhysicsWorld|\/App-|\/assets-manifest|\/draco\/)/.test(url));
+    assert.deepEqual(forbidden, [], '轻量图不得加载三维资源');
+    assert.equal(await page.locator('body').evaluate((body) => body.scrollWidth <= window.innerWidth), true);
+    assert.deepEqual(errors, []);
+    await page.screenshot({ path: resolve(output, `平面导览-${name}.png`) });
+    if (isMobile) {
+      await page.setViewportSize({ width: 568, height: 320 });
+      assert(await page.getByRole('button', { name: '放大' }).isVisible());
+      await page.screenshot({ path: resolve(output, '平面导览-横屏.png') });
+    }
+    console.log(JSON.stringify({ name, searchReadyMs: searchReady, noThreeDRequests: true, cachedReload: true, searchAlias: true, share: true, contributionContext: true, routeDirection: true, onDemandContours: true }));
+    return walkUrl;
+  } finally {
+    await context.close();
+  }
+}
+
+try {
+  await testMap('桌面', desktop);
+  const routeUrl = await testMap('弱网窄屏', mobile);
+  const context = await browser.newContext({ viewport: desktop });
+  try {
+    const page = await context.newPage();
+    const expected = [13.051, 7.8, 68.99, 13.051, 0.06, 0];
+    const link = new URL(origin);
+    link.searchParams.set('place', 'gate_paifang');
+    link.searchParams.set('camera', expected.join(','));
+    link.searchParams.set('mode', 'orbit');
+    const errors = [];
+    page.on('pageerror', (error) => errors.push(error.message));
+    await page.goto(link.href, { waitUntil: 'domcontentloaded' });
+    const settings = page.getByRole('button', { name: '场景设置', exact: true });
+    await settings.waitFor({ timeout: 90000 });
+    await page.getByRole('heading', { name: '校门牌坊' }).waitFor();
+    await settings.click();
+    await page.getByRole('button', { name: '分享当前机位' }).click();
+    const sharing = page.getByRole('dialog', { name: '分享当前机位' });
+    const shared = new URL(await sharing.getByRole('textbox').inputValue());
+    const coords = shared.searchParams.get('camera').split(',').map(Number);
+    assert(coords.every((value, index) => Math.abs(value - expected[index]) < 0.01));
+    await sharing.getByRole('button', { name: '关闭分享' }).click();
+    const chooser = page.waitForEvent('filechooser');
+    await page.getByRole('button', { name: '对照本地实拍' }).click();
+    await (await chooser).setFiles({
+      name: 'test.png', mimeType: 'image/png',
+      buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+bSAwAAAAASUVORK5CYII=', 'base64'),
+    });
+    const overlay = page.getByRole('img', { name: '用于对照的本地实拍' });
+    await overlay.waitFor();
+    await page.getByRole('slider', { name: '实拍叠加' }).fill('65');
+    assert.equal(await overlay.evaluate((element) => element.style.opacity), '0.65');
+    await page.getByRole('button', { name: '关闭实拍对照' }).click();
+    await overlay.waitFor({ state: 'hidden' });
+    await page.goto(routeUrl.href, { waitUntil: 'domcontentloaded' });
+    const walking = page.getByRole('button', { name: '步行', exact: true });
+    await walking.waitFor({ timeout: 90000 });
+    await page.locator('button[aria-pressed=true]').filter({ hasText: '步行' }).waitFor({ timeout: 60000 });
+    assert.deepEqual(errors, []);
+    console.log(JSON.stringify({ name: '三维', reproducibleViewpoint: true, photoOpacity: true, routeStartWalk: true }));
+  } finally {
+    await context.close();
+  }
+} finally {
+  await browser.close();
+}

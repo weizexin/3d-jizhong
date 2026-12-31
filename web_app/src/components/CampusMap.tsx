@@ -124,6 +124,20 @@ export default function CampusMap() {
     return () => request.abort();
   }, [contours, contoursEnabled]);
 
+  useEffect(() => {
+    const image = new Image();
+    image.onload = () => setMapStatus('ready');
+    image.onerror = () => {
+      if (background === backgroundWebP) setBackground(backgroundPng);
+      else setMapStatus('error');
+    };
+    image.src = background;
+    return () => {
+      image.onload = null;
+      image.onerror = null;
+    };
+  }, [background]);
+
   function selectPlace(place: MapLandmark) {
     setSelected(place);
     setGuide(undefined);
@@ -214,16 +228,10 @@ export default function CampusMap() {
               event.preventDefault();
             }}
           >
-            <image
-              href={background}
-              x={min[0]} y={min[2]} width={width} height={height}
-              preserveAspectRatio="none"
-              onLoad={() => setMapStatus('ready')}
-              onError={() => {
-                if (background === backgroundWebP) setBackground(backgroundPng);
-                else setMapStatus('error');
-              }}
-            />
+            {mapStatus === 'ready' && (
+              <image href={background} x={min[0]} y={min[2]} width={width} height={height}
+                preserveAspectRatio="none" />
+            )}
             {contoursEnabled && contours ? (
               <g className="campus-flat-contours" aria-hidden="true">
                 {contours.contours.map(({ elevation, points }, index) => (

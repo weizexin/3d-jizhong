@@ -12,11 +12,14 @@ function getGuides(data) {
   const wide = data.road_rework_stage.north_terrace_and_stairs.stairs;
   const upperPlaza = data.landmarks.find(({ id }) => id === 'upper_plaza').walk_pos;
   const stairs = data.landmarks.find(({ id }) => id === 'terrace_stairs').walk_pos;
-  const wideConnection = [
+  const wideConnection = wide.walk_connections?.full_route ?? [
     ...[...wide.route].reverse(),
     [-387.8, stairs[1], stairs[2]], [-391.1, stairs[1], stairs[2]],
     [-394.5, upperPlaza[1], stairs[2]], [-398, upperPlaza[1], stairs[2]], upperPlaza,
   ];
+  const topOfStairs = wideConnection.findIndex((point) => (
+    Math.hypot(...point.map((axis, index) => axis - wide.route[0][index])) < 0.08
+  ));
   const art = data.local_revision.art_waterfront_v24.walks
     .find(({ name }) => name === '右转木栈道至附楼外').points_xyz_m;
   return [
@@ -31,11 +34,11 @@ function getGuides(data) {
     },
     {
       id: 'science-plaza-stairs', name: '理科楼宽梯至男三广场',
-      note: '理科楼侧和男生三区上层广场之间有 8 段台阶、7 处休息平台。',
+      note: `理科楼侧和男生三区上层广场之间有 ${wide.flight_count} 段台阶、${wide.intermediate_landings} 处休息平台。`,
       points: wideConnection,
       stops: [
         { index: 0, name: '理科楼侧梯脚' },
-        { index: wide.route.length - 1, name: '梯顶转入上层步道' },
+        { index: wide.walk_connections?.top_index ?? (topOfStairs >= 0 ? topOfStairs : wide.route.length - 1), name: '梯顶转入上层步道' },
         { index: wideConnection.length - 1, name: '男生三区上层广场' },
       ],
     },

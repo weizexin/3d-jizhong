@@ -8,7 +8,8 @@ import sys
 from tempfile import TemporaryDirectory
 
 import bpy
-from shapely.geometry import Point, Polygon, box
+from shapely import get_parts
+from shapely.geometry import LineString, Point, Polygon, box
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 flag = import_module("align-flag-sports-terrace")
@@ -80,7 +81,8 @@ def amend_asphalt(scene):
 
 
 def add_terrain(scene, stadium, asphalt, collision):
-    edit = PATCH.difference(stadium).difference(asphalt)
+    remove_old = PATCH.difference(stadium)
+    edit = remove_old.difference(asphalt)
     core = FRONTAGE.intersection(edit)
     old_ground = list(scene.objects)
     legacy_height = flag.elevation_sampler(old_ground)
@@ -106,7 +108,9 @@ def add_terrain(scene, stadium, asphalt, collision):
     for coords in flag.terrain_triangles(edit.difference(core).simplify(.002)):
         flag.add_face(terrain, coords, blended, "ground")
 
-    trim_objects(scene, old_ground, edit)
+    # Lowering the asphalt also removes the old hillside within its footprint.
+    # Keeping that terrain would hide bits of road and the ground-floor facade.
+    trim_objects(scene, old_ground, remove_old)
     skins = None
     if not collision:
         material = bpy.data.materials.get(flag.original.TINTS["ground"][0])
@@ -159,7 +163,21 @@ def patch_asset(assets, output, relative, accept, scratch, alter, collision, cam
     return packed
 
 
-def update_landmarks(data):
+def road_surface_checks(asphalt):
+    points = []
+    for y in range(509, 627, 2):
+        section = asphalt.intersection(LineString([(-253, y), (-226, y)]))
+        spans = [part for part in get_parts(section) if part.geom_type == "LineString" and part.length > 2.2]
+        if spans:
+            span = max(spans, key=lambda line: line.length)
+            center = span.interpolate(.5, normalized=True)
+            points.append([round(center.x, 4), LEVEL, -y])
+    if len(points) < 50:
+        raise ValueError("The dorm-side road is missing cross sections")
+    return points
+
+
+def update_landmarks(data, asphalt):
     data["local_revision"]["flag_dorm_frontage_v26"] = {
         "basis": "校友补充：升旗台体育区、相邻校道及对面宿舍前排同一场坪；背后教工宿舍排在更高的山坡",
         "grade_m": LEVEL,
@@ -167,6 +185,7 @@ def update_landmarks(data):
         "adjusted_dorm_footprints": [way for _, way in ROWS.values()],
         "estimated_dorm_floor_offsets_m": {str(way): round(LEVEL - before, 3) for before, way in ROWS.values()},
         "higher_dorm_footprints": [630760513, 630760514, 630760516],
+        "road_surface_checks_xyz": road_surface_checks(asphalt),
         "walks": [
             {"name": "低位校道横接南段宿舍与球场", "tolerance": .12,
              "points_xyz_m": [[-235.5, LEVEL, -529], [-229, LEVEL, -529], [-217.4, LEVEL, -529]]},
@@ -209,7 +228,7 @@ def main():
                 alter = lambda scene: add_terrain(scene, stadium, asphalt, collision)
             packed = patch_asset(args.source, args.output, relative, accept, scratch, alter, collision, campus)
             flag.clip.update_stats(data["export_stats"], relative.name, packed, flag.glb.read_glb(packed)[0])
-    update_landmarks(data)
+    update_landmarks(data, asphalt)
     flag.clip.write_json(args.output / "landmarks.json", data)
 
 

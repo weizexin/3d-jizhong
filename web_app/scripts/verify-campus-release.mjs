@@ -358,15 +358,34 @@ function scienceRoofRidge(draco) {
 
 function verifyWideStair(routes, landmarks, draco) {
   const north = original.road_rework_stage.north_terrace_and_stairs.stairs;
-  assert(north.clear_width_m >= 10, '理科楼宽梯净宽不足');
-  assert.equal(north.wide_access_routes.length, 5, '理科楼宽梯缺少横向采样');
+  if (north.landings) {
+    assert(north.landings.length >= 4 && north.landings.length <= 5 &&
+      north.landings.length === north.intermediate_landings, '三饭堂宽梯应设置约四至五处休息平台');
+    assert(north.side_clear_width_m >= 4 && north.side_clear_width_m <= 5.1, '三饭堂宽梯每侧净宽异常');
+    assert(north.wide_access_routes.length >= 2, '三饭堂宽梯缺少两侧走测');
+  } else {
+    assert(north.clear_width_m >= 10, '理科楼宽梯净宽不足');
+    assert.equal(north.wide_access_routes.length, 5, '理科楼宽梯缺少横向采样');
+  }
   for (const [index, line] of north.wide_access_routes.entries()) {
     routes.both(`理科楼宽梯通道 ${index + 1}`, line, { tolerance: 0.44 });
   }
-  for (let flight = 0; flight < north.intermediate_landings; flight += 1) {
-    const between = 1 + flight * 2;
-    const landing = north.wide_access_routes.map((line) => interpolate(line[between], line[between + 1], 0.5));
-    routes.both(`理科楼宽梯平台 ${flight + 1}`, landing, { tolerance: 0.44 });
+  if (north.landings) {
+    for (const { number, depth_m, cross_route } of north.landings) {
+      assert(depth_m >= 4 && depth_m <= 5, `休息平台 ${number} 进深应为约四至五米`);
+      assert(cross_route.length >= 2 && cross_route.every(finiteTriplet), `休息平台 ${number} 走测点无效`);
+      for (const [x, y, z] of cross_route) {
+        const ground = routes.physics.raycastGroundY(x, z, y + 2.4, 4);
+        assert(ground !== null && Math.abs(ground - y) < 0.06, `休息平台 ${number} 接缝高度异常`);
+      }
+      routes.both(`三饭堂宽梯平台 ${number}`, cross_route, { tolerance: 0.3 });
+    }
+  } else {
+    for (let flight = 0; flight < north.intermediate_landings; flight += 1) {
+      const between = 1 + flight * 2;
+      const landing = north.wide_access_routes.map((line) => interpolate(line[between], line[between + 1], 0.5));
+      routes.both(`理科楼宽梯平台 ${flight + 1}`, landing, { tolerance: 0.44 });
+    }
   }
   const plaza = landmarks.get('upper_plaza').walk_pos;
   const stair = landmarks.get('terrace_stairs').walk_pos;
@@ -377,7 +396,7 @@ function verifyWideStair(routes, landmarks, draco) {
   assert(heights.every((height) => height !== null && height - ridge >= 8),
     `北区上层广场应比理科楼屋顶高至少 8 米。屋脊 ${ridge}，平台 ${heights.join(', ')}`);
   console.log(`北区上层广场九处踏面高出理科楼实模屋脊至少 ${(Math.min(...heights) - ridge).toFixed(3)} 米`);
-  const connecting = [
+  const connecting = north.walk_connections?.full_route ?? [
     ...[...north.route].reverse(),
     [-387.8, stair[1], stair[2]], [-391.1, stair[1], stair[2]],
     [-394.5, plaza[1], stair[2]], [-398, plaza[1], stair[2]], plaza,
@@ -698,7 +717,25 @@ try {
     verifyNamedWalks(routes, '升旗台体育区', flagCourts.walks);
   }
   const flagFrontage = original.local_revision?.flag_dorm_frontage_v26;
-  if (flagFrontage) verifyNamedWalks(routes, '升旗台对面低排宿舍', flagFrontage.walks);
+  if (flagFrontage) {
+    verifyNamedWalks(routes, '升旗台对面低排宿舍', flagFrontage.walks);
+    assert(flagFrontage.road_surface_checks_xyz.length >= 50, '低排宿舍校道路面缺少断面');
+    for (const [x, y, z] of flagFrontage.road_surface_checks_xyz) {
+      const top = routes.physics.raycastGroundY(x, z, y + 12, 14);
+      assert(top !== null && Math.abs(top - y) < 0.04, `校道上方有旧地形遮挡，X${x} Z${z} Y${top}`);
+    }
+  }
+  const jianjunCourts = original.local_revision?.jianjun_outdoor_courts_v26;
+  if (jianjunCourts?.level_y_m != null) {
+    const { courts, level_y_m: level, gym_entry_xz_m: [x, z] } = jianjunCourts;
+    assert.equal(courts.length, 5, '建军篮球馆外场应为五片篮球场');
+    for (const point of courts.map(({ center_xyz_m }) => center_xyz_m).concat([[x, level, z]])) {
+      const [siteX, y, siteZ] = point;
+      const top = routes.physics.raycastGroundY(siteX, siteZ, level + 9, 11);
+      assert(Math.abs(y - level) < 0.01 && top !== null && Math.abs(top - level) < 0.05,
+        `建军篮球馆与外场未同标高，X${siteX} Z${siteZ} Y${top}`);
+    }
+  }
   if (original.local_revision?.grade_one_front_stairs) {
     const frontStairWalks = JSON.parse(readFileSync(new URL('./data/grade-one-front-stair-walks.json', import.meta.url)));
     assert.equal(frontStairWalks.length, 6, '高一前梯缺少两侧各层及贯通走测');
