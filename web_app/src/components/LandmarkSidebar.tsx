@@ -11,17 +11,7 @@ import {
 import { useIsMobile } from '../hooks/useIsMobile';
 import { useAppStore } from '../store/useAppStore';
 import type { Landmark } from '../types';
-
-const LANDMARK_SEARCH_ALIASES: Record<string, readonly string[]> = {
-  grade_two: ['新综合楼', '综合楼'],
-  junior_academy: ['旧高二学堂'],
-  student_canteen_two: ['二饭', '第二饭堂', '第二食堂'],
-  planetarium_sundial: ['天象馆旁日冕', '天象馆旁日晷'],
-};
-
-function normalizeSearch(value: string) {
-  return value.normalize('NFKC').toLowerCase();
-}
+import { matchesLandmark, normalizeSearch } from '../utils/landmarkSearch';
 
 export function LandmarkSidebar() {
   const isMobile = useIsMobile();
@@ -37,7 +27,7 @@ export function LandmarkSidebar() {
   const listRef = useRef<HTMLDivElement>(null);
   const sheetRef = useRef<HTMLElement>(null);
   const groupId = useId();
-  const searchQuery = normalizeSearch(query).trim();
+  const searchQuery = normalizeSearch(query);
   const searching = searchQuery.length > 0;
 
   const groups = useMemo(() => {
@@ -48,14 +38,7 @@ export function LandmarkSidebar() {
 
     for (const item of landmarks) {
       const category = getCategoryKey(item.category);
-      if (terms.length > 0) {
-        const text = normalizeSearch([
-          item.name, item.category, getCategoryLabel(category), item.description,
-          getZoneLabel(item.zone), getZoneMarker(item.zone).label,
-          ...(LANDMARK_SEARCH_ALIASES[item.id] ?? []),
-        ].join(' '));
-        if (!terms.every((term) => text.includes(term))) continue;
-      }
+      if (!matchesLandmark(item, terms)) continue;
       byCategory.get(category)?.push(item);
     }
     return Array.from(byCategory, ([category, items]) => ({ category, items }))

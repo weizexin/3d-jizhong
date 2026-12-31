@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
-import type { Landmark, LandmarksData, PlayerMode, Pose2D, TourKeyframe } from '../types';
+import type { CameraViewpoint, Landmark, LandmarksData, PlayerMode, Pose2D, TourKeyframe } from '../types';
 import { detectMobile } from '../hooks/useIsMobile';
 import type { PhysicsWorld } from './PhysicsWorld';
 import { PLAYER_CENTER_TO_FEET } from './playerCapsule';
@@ -26,6 +26,7 @@ const TOUR_HOLD_SECONDS = 3.5;
 const LOOK_SENSITIVITY = 0.0032;
 const TOUCH_LOOK_SENSITIVITY = 0.0042;
 const LOOK_DRAG_DISTANCE = 4;
+const ORBIT_MAX_POLAR_ANGLE = THREE.MathUtils.degToRad(86);
 
 const MOVEMENT_CODES = new Set([
   'KeyW',
@@ -160,7 +161,7 @@ export class PlayerController {
     this.controls.maxDistance = 1300;
     this.controls.minPolarAngle = 0.05;
     // 限制俯仰角，防止相机钻到地面以下
-    this.controls.maxPolarAngle = THREE.MathUtils.degToRad(86);
+    this.controls.maxPolarAngle = ORBIT_MAX_POLAR_ANGLE;
     // 鸟瞰移动端手势：单指旋转、双指捏合缩放 + 平移，并加大阻尼防误触
     this.controls.touches = {
       ONE: THREE.TOUCH.ROTATE,
@@ -252,6 +253,8 @@ export class PlayerController {
       this.setMode('orbit');
     }
 
+    this.restoreOrbitLimits();
+    this.setCameraNear(1);
     const toPos = new THREE.Vector3(...landmark.camera_pos);
     const toTarget = new THREE.Vector3(...landmark.camera_target);
     const distance = this.camera.position.distanceTo(toPos);
@@ -315,6 +318,52 @@ export class PlayerController {
     this.controls.target.copy(target);
     this.camera.lookAt(target);
     this.controls.update();
+  }
+
+  getCameraViewpoint(): CameraViewpoint {
+    const position = this.camera.position.toArray();
+    if (this.mode === 'orbit') {
+      return { position, target: this.controls.target.toArray(), mode: this.mode };
+    }
+    this.camera.getWorldDirection(this.tmpDir);
+    const target = this.tmpTarget.copy(this.camera.position).addScaledVector(this.tmpDir, 12);
+    return { position, target: target.toArray(), mode: this.mode };
+  }
+
+  showCameraViewpoint({ position, target, mode }: CameraViewpoint): void {
+    this.setMode('orbit');
+    this.orbitTween = null;
+    const cameraPosition = new THREE.Vector3(...position);
+    const cameraTarget = new THREE.Vector3(...target);
+    const distance = cameraPosition.distanceTo(cameraTarget);
+    const polar = Math.acos(clamp((position[1] - target[1]) / distance, -1, 1));
+    this.controls.minDistance = Math.min(4, distance);
+    this.controls.maxDistance = Math.max(1300, distance);
+    this.controls.minPolarAngle = Math.min(0.05, polar);
+    this.controls.maxPolarAngle = Math.max(ORBIT_MAX_POLAR_ANGLE, polar);
+    this.setCameraNear(mode === 'orbit' ? 1 : 0.3);
+    this.setOrbitView(cameraPosition, cameraTarget);
+  }
+
+  walkFromViewpoint({ position, target }: CameraViewpoint): boolean {
+    const [x, eyeY, z] = position;
+    const feetY = eyeY - EYE_HEIGHT;
+    const ground = this.physics?.findSafeGround(x, z, feetY + 0.5);
+    if (!ground || Math.abs(ground.y - feetY) > 0.75 || Math.hypot(ground.x - x, ground.z - z) > 1.55) return false;
+    this.setMode('walk');
+    this.placePlayer(ground.x, ground.y, ground.z);
+    this.tmpDir.fromArray(target).sub(this.tmpTarget.fromArray(position)).normalize();
+    this.yaw = Math.atan2(-this.tmpDir.x, -this.tmpDir.z);
+    this.pitch = Math.asin(clamp(this.tmpDir.y, -1, 1));
+    this.lastWalk = { x: ground.x, y: ground.y, z: ground.z, yaw: this.yaw, pitch: this.pitch };
+    this.syncCamera();
+    return true;
+  }
+
+  getDetailAnchor(target: THREE.Vector3): THREE.Vector3 {
+    if (this.mode === 'orbit') return target.copy(this.orbitTween?.toTarget ?? this.controls.target);
+    if (this.mode === 'walk') return target.copy(this.playerPos);
+    return target.copy(this.camera.position);
   }
 
   /** 触控屏虚拟按键（旧版方向键兼容） */
@@ -411,6 +460,7 @@ export class PlayerController {
 
   private enterOrbit(previous: PlayerMode): void {
     this.controls.enabled = true;
+    this.restoreOrbitLimits();
     this.setCameraNear(1);
 
     if (previous === 'walk' || previous === 'tour') {
@@ -424,6 +474,13 @@ export class PlayerController {
       this.controls.target.copy(this.tmpTarget);
     }
     this.controls.update();
+  }
+
+  private restoreOrbitLimits(): void {
+    this.controls.minDistance = 4;
+    this.controls.maxDistance = 1300;
+    this.controls.minPolarAngle = 0.05;
+    this.controls.maxPolarAngle = ORBIT_MAX_POLAR_ANGLE;
   }
 
   private enterWalk(): void {

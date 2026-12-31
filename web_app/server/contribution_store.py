@@ -6,6 +6,7 @@ from hmac import compare_digest
 import json
 import os
 from pathlib import Path
+import re
 import secrets
 import shutil
 from tempfile import NamedTemporaryFile
@@ -16,6 +17,9 @@ import time
 PHOTO_LIMIT = 15 * 1024 * 1024
 DRAFT_LIFETIME = 24 * 60 * 60
 SAFE_INTEGER = (1 << 53) - 1
+SUBMISSION_ID = re.compile(r"[0-9a-f]{32}")
+CONTEXT_IDENTIFIER = re.compile(r"[a-zA-Z0-9][a-zA-Z0-9_.-]{0,127}")
+VIEW_MODES = ("orbit", "walk", "tour")
 
 
 class SubmissionError(Exception):
@@ -63,6 +67,40 @@ def write_json(path, data):
         temporary.unlink(missing_ok=True)
 
 
+def submission_context(data, photo_count):
+    """Keep map context independent from the submitted location description."""
+    context = {}
+    for key in ("landmarkId", "modelVersion"):
+        value = data.get(key)
+        if value is not None:
+            if not isinstance(value, str) or not CONTEXT_IDENTIFIER.fullmatch(value):
+                raise SubmissionError(400, "地标或模型版本的格式有误。")
+            context[key] = value
+    viewpoint = data.get("viewpoint")
+    if viewpoint is not None:
+        if not isinstance(viewpoint, dict):
+            raise SubmissionError(400, "校园机位格式有误。")
+        pose = {}
+        for key in ("position", "target"):
+            point = viewpoint.get(key)
+            if not isinstance(point, list) or len(point) != 3 or any(
+                type(value) not in (int, float) or not -1_000_000 <= value <= 1_000_000
+                for value in point
+            ):
+                raise SubmissionError(400, "校园机位坐标有误。")
+            pose[key] = point
+        mode = viewpoint.get("mode")
+        if pose["position"] == pose["target"] or (mode is not None and mode not in VIEW_MODES):
+            raise SubmissionError(400, "校园机位的方向或浏览方式有误。")
+        if mode is not None:
+            pose["mode"] = mode
+        context["viewpoint"] = pose
+    display = data.get("allowPhotoDisplay", False)
+    if type(display) is not bool:
+        raise SubmissionError(400, "照片展示授权的格式有误。")
+    return {**context, "allowPhotoDisplay": bool(photo_count and display)}
+
+
 def image_format(header):
     if header.startswith(b"\xff\xd8\xff"):
         return "jpg", "image/jpeg"
@@ -105,7 +143,7 @@ class ContributionStore:
                 return
             self.next_cleanup = now + 900
             for directory in self.pending.iterdir():
-                if len(directory.name) != 32 or any(c not in "0123456789abcdef" for c in directory.name):
+                if not SUBMISSION_ID.fullmatch(directory.name):
                     continue
                 with self.lock(directory.name):
                     if directory.is_dir() and now - directory.stat().st_mtime > DRAFT_LIFETIME:
@@ -141,6 +179,7 @@ class ContributionStore:
             raise SubmissionError(400, "照片数量有误。")
         if not details and not count:
             raise SubmissionError(400, "请填写说明或选择至少一张照片。")
+        context = submission_context(data, count)
         self.clean_stale()
         submission_id, token = secrets.token_hex(16), secrets.token_urlsafe(32)
         folder = self.pending / submission_id
@@ -151,6 +190,7 @@ class ContributionStore:
                 "id": submission_id, "createdAt": timestamp(), "location": location,
                 "details": details, "photoCount": count, "tokenDigest": digest(token),
                 "nickname": nickname, "creditOnGithub": bool(nickname and credit),
+                **context,
             })
             sync_directory(folder)
             sync_directory(self.pending)
@@ -206,6 +246,7 @@ class ContributionStore:
             }
             summary["nickname"] = draft.get("nickname", "")
             summary["creditOnGithub"] = bool(summary["nickname"] and draft.get("creditOnGithub") is True)
+            summary.update(submission_context(draft, draft["photoCount"]))
             summary["submittedAt"] = timestamp()
             summary["photos"] = sorted(photos, key=lambda photo: photo["index"])
             write_json(folder / "submission.json", summary)

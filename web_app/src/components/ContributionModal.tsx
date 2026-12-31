@@ -1,14 +1,16 @@
 import { Check, ImagePlus, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
-import { resolveAssetUrl } from '../engine/assetUrl';
+import { CAMPUS_ASSET_REVISION, resolveAssetUrl } from '../engine/assetUrl';
 import { useAppStore } from '../store/useAppStore';
+import type { CameraViewpoint } from '../types';
 
 const MAX_PHOTO_BYTES = 15 * 1024 * 1024;
 const PHOTO_TYPES = 'image/jpeg,image/png,image/webp,image/gif,image/avif,image/heic,image/heif,.heic,.heif';
 
 type Draft = { id: string; token: string; nextPhoto: number };
 type Progress = { current: number; total: number } | 'saving';
+type MapContext = { landmarkId?: string; viewpoint?: CameraViewpoint };
 
 class SubmissionError extends Error {
   constructor(message: string, readonly status: number) {
@@ -63,15 +65,19 @@ function fileSize(bytes: number): string {
   return bytes < 1024 * 1024 ? `${Math.ceil(bytes / 1024)} KB` : `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
-export function ContributionModal({ open, onClose, initialLocation }: {
+export function ContributionModal({ open, onClose, initialLocation, mapLandmarkId }: {
   open: boolean;
   onClose: () => void;
   initialLocation: string;
+  mapLandmarkId?: string;
 }) {
   const [location, setLocation] = useState('');
   const [details, setDetails] = useState('');
   const [nickname, setNickname] = useState('');
   const [creditOnGithub, setCreditOnGithub] = useState(false);
+  const [allowPhotoDisplay, setAllowPhotoDisplay] = useState(false);
+  const [mapContext, setMapContext] = useState<MapContext>({});
+  const [attachMapContext, setAttachMapContext] = useState(true);
   const [photos, setPhotos] = useState<File[]>([]);
   const [selectionError, setSelectionError] = useState('');
   const [error, setError] = useState('');
@@ -101,13 +107,17 @@ export function ContributionModal({ open, onClose, initialLocation }: {
   }, [receipt, open]);
 
   useEffect(() => {
-    // Changing the selected landmark can prefill an untouched location field.
     if (open && !receipt && !operation.current && !draft.current) {
       const previous = rememberedLocation.current;
       setLocation((value) => value === previous || value === '' ? initialLocation : value);
       rememberedLocation.current = initialLocation;
+      const { engine, selectedLandmark } = useAppStore.getState();
+      setMapContext({
+        landmarkId: mapLandmarkId ?? selectedLandmark?.id,
+        viewpoint: engine?.getCameraViewpoint() ?? undefined,
+      });
     }
-  }, [initialLocation, open, receipt]);
+  }, [initialLocation, mapLandmarkId, open, receipt]);
 
   const invalidateDraft = () => {
     draft.current = null;
@@ -124,6 +134,7 @@ export function ContributionModal({ open, onClose, initialLocation }: {
     }
     if (accepted.length) {
       invalidateDraft();
+      setAllowPhotoDisplay(false);
       setPhotos((current) => [...current, ...accepted]);
     }
     setSelectionError(rejected.length ?
@@ -137,6 +148,8 @@ export function ContributionModal({ open, onClose, initialLocation }: {
       setDetails('');
       setNickname('');
       setCreditOnGithub(false);
+      setAllowPhotoDisplay(false);
+      setAttachMapContext(true);
       setPhotos([]);
       setSelectionError('');
     }
@@ -170,6 +183,9 @@ export function ContributionModal({ open, onClose, initialLocation }: {
             photoCount: photos.length,
             nickname: submittedNickname,
             creditOnGithub: Boolean(submittedNickname) && creditOnGithub,
+            allowPhotoDisplay: Boolean(photos.length) && allowPhotoDisplay,
+            modelVersion: CAMPUS_ASSET_REVISION,
+            ...(attachMapContext ? mapContext : {}),
           }),
         }, signal));
       }
@@ -238,6 +254,15 @@ export function ContributionModal({ open, onClose, initialLocation }: {
                 invalidateDraft();
               }} />
             </label>
+            {mapContext.landmarkId || mapContext.viewpoint ? (
+              <label className="atlas-contribution-credit">
+                <input type="checkbox" checked={attachMapContext} onChange={(event) => {
+                  setAttachMapContext(event.currentTarget.checked);
+                  invalidateDraft();
+                }} />
+                <span>{mapContext.viewpoint ? '附上当前模型机位，方便维护者复现实拍角度' : '附上地图地标位置'}</span>
+              </label>
+            ) : null}
             <label>
               <span>补充细节</span>
               <textarea value={details} maxLength={6000} rows={4} placeholder="说说你看到的情况或建议" onChange={(event) => {
@@ -258,21 +283,31 @@ export function ContributionModal({ open, onClose, initialLocation }: {
             </div>
             {selectionError ? <p className="atlas-contribution-error" role="alert">{selectionError}</p> : null}
             {photos.length ? (
-              <ul className="atlas-attachment-list" aria-label="已添加的照片">
-                {photos.map((photo, index) => (
-                  <li key={index}>
-                    <span className="atlas-attachment-name" title={photo.name}>{photo.name}</span>
-                    <span className="atlas-attachment-size">{fileSize(photo.size)}</span>
-                    <button type="button" className="atlas-button atlas-icon-button" aria-label={`移除 ${photo.name}`} onClick={() => {
-                      setPhotos((current) => current.filter((_, photoIndex) => photoIndex !== index));
-                      setSelectionError('');
-                      invalidateDraft();
-                    }}>
-                      <X size={15} aria-hidden="true" />
-                    </button>
-                  </li>
-                ))}
-              </ul>
+              <>
+                <ul className="atlas-attachment-list" aria-label="已添加的照片">
+                  {photos.map((photo, index) => (
+                    <li key={index}>
+                      <span className="atlas-attachment-name" title={photo.name}>{photo.name}</span>
+                      <span className="atlas-attachment-size">{fileSize(photo.size)}</span>
+                      <button type="button" className="atlas-button atlas-icon-button" aria-label={`移除 ${photo.name}`} onClick={() => {
+                        setPhotos((current) => current.filter((_, photoIndex) => photoIndex !== index));
+                        setAllowPhotoDisplay(false);
+                        setSelectionError('');
+                        invalidateDraft();
+                      }}>
+                        <X size={15} aria-hidden="true" />
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+                <label className="atlas-contribution-credit">
+                  <input type="checkbox" checked={allowPhotoDisplay} onChange={(event) => {
+                    setAllowPhotoDisplay(event.currentTarget.checked);
+                    invalidateDraft();
+                  }} />
+                  <span>同意这次上传的照片经审核后在校园地图公开展示</span>
+                </label>
+              </>
             ) : null}
             <label>
               <span>昵称 <small>选填</small></span>

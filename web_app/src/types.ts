@@ -12,6 +12,12 @@ export type ZoneStatus = 'idle' | 'loading' | 'ready' | 'error';
 
 export type Vec3Tuple = [number, number, number];
 
+export interface CameraViewpoint {
+  position: Vec3Tuple;
+  target: Vec3Tuple;
+  mode?: PlayerMode;
+}
+
 export interface Landmark {
   id: string;
   name: string;

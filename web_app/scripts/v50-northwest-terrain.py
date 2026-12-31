@@ -330,10 +330,11 @@ def lines(geometry, mesh, frame, xs,ys,height):
         mark(geometry,mesh,frame,a,b,height)
 
 
-def basketball(geometry, mesh, frame, length,width,height):
+def basketball(geometry, mesh, frame, length,width,height, *, paint_surface=True):
     limit=length*.457
     span=width*.445
-    mesh.polygon(frame.rect(0,0,limit*2,span*2),height+.006,'court_inner')
+    if paint_surface:
+        mesh.polygon(frame.rect(0,0,limit*2,span*2),height+.006,'court_inner')
     top=height+.025
     lines(geometry,mesh,frame,(-limit,limit),(-span,span),top)
     mark(geometry,mesh,frame,(0,-span),(0,span),top)

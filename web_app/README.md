@@ -31,6 +31,17 @@ CAMPUS_SUBMISSION_ORIGIN=http://127.0.0.1:8770 npm run dev
 
 生产服务读取完整构建目录，默认将提交保存在 `/var/lib/jizhong-campus-contributions/submissions/`。按提交编号进入目录即可核对 `submission.json` 和 `photos/` 中的原图。归档目录与静态网站分开。部署使用 [源站服务覆盖配置](server/jizhong-campus-origin.conf)，前端和提交接口共用网站域名。
 
+维护者可用 [投稿审阅命令](server/review_contributions.py) 查稿、合并重复、标记采用版本和备份。地标、模型版本和可选相机机位随稿保存。有机位的稿件可以从 `show` 的 `viewUrl` 回到模型中原来的视角。GitHub 署名和照片展示各有独立同意记录。
+
+```bash
+sudo -u jizhong-campus-origin python3 /srv/jizhong-campus/service/review_contributions.py list
+sudo -u jizhong-campus-origin python3 /srv/jizhong-campus/service/review_contributions.py show 提交编号
+sudo -u jizhong-campus-origin python3 /srv/jizhong-campus/service/review_contributions.py review 提交编号 adopted --version v26
+sudo -u jizhong-campus-origin python3 /srv/jizhong-campus/service/review_contributions.py contributors --version v26
+```
+
+`backup` 创建已完成投稿和审阅记录的私有快照，`verify` 核对完整性，`restore` 恢复到新目录。
+
 ## 漫游
 
 桌面可用键盘步行，手机可用屏幕摇杆与触控视角。模式包括鸟瞰、步行、自动巡游。场景设置提供时段、画质、环境音和步行速度。步速默认 1 倍，支持在 0.5 至 2 倍之间按 0.05 倍调整。
@@ -59,7 +70,7 @@ python3 scripts/compact-campus-glb.py public/assets /path/to/compact-assets
 - [校准校园比例](scripts/calibrate-campus-survey.py)、[校界裁切](scripts/clip-campus-boundary.py)与[重铺校道](scripts/revise-campus-roads.py)同步处理可视模型和碰撞。平面比例以第 31 版校园定位图、早期定向图和后续校友标注核对。
 - [西南坡地](scripts/grade-southwest-campus.py)结合已知场坪、校道与高程格网恢复坡地和接道。v23 发布验收读取理科楼可见屋脊以及男三上层广场的九个落脚面，核对至少 8 米的相对高差。
 - [庆龄广场](scripts/relocate-qingling-square.py)、[双池与附房](scripts/complete-swimming-complex.py)、[庆龄堂正面](scripts/refine-qingling-gym-facade.py)和[升旗台配套用房](scripts/add-flag-court-service-building.py)分别处理本版重点片区。 [泳池围栏与入口](scripts/enclose-swimming-complex.py)围合大小泳池，文科楼侧可穿过北端附房进入池区。
-- [学堂资产导出](scripts/export-v50-academies.py)、[牌坊连廊](scripts/connect-heritage-gate.py)和[地标更新](scripts/update-photo-landmarks.py)记录既有片区的生成入口。高二学堂以三跑楼梯连接一至三层。逸仙湖畔图书馆、书香园、香山书房、旧艺术馆和天象馆亦结合实拍校正。
+- [学堂资产导出](scripts/export-v50-academies.py)、[牌坊连廊](scripts/connect-heritage-gate.py)和[地标更新](scripts/update-photo-landmarks.py)记录既有片区的生成入口。高二学堂的中部贴墙楼梯和西南后梯可从一楼走到四楼，临状元桥前楼为两层。逸仙湖畔图书馆、书香园、香山书房、旧艺术馆和天象馆亦结合实拍校正。
 
 - [高二学堂立面修缮](scripts/patch-grade-two-finish.py)更新红砖、青瓦、檐廊板底、走廊地砖和窗框。[教室装修脚本](scripts/finish-academy-classrooms.py)以 v50 工程的门窗与楼板为输入，当时定位高一 26 间、高二 24 间教室。v23 沿用 v19 后的高一布局，后部三排共 34 间，临桥前楼两层，后部教学楼三层。[树枝净空脚本](scripts/clear-academy-foliage.py)根据逐间定位记录裁去穿入教室的枝叶。
 - [学堂和湖岸实拍修缮](scripts/refine-academy-waterfront.py)更新学堂窗套、浅棕木匾与金字，补齐状元桥花箱及图书馆的临湖楼梯。[高二向书香园调位](scripts/align-grade-two-toward-garden.py)同步移动楼体、护栏碰撞和地标，将接道连接到原桥头。

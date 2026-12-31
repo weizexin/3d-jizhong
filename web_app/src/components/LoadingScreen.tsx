@@ -1,4 +1,4 @@
-import { Info, MapPinned, RotateCcw } from 'lucide-react';
+import { Info, Map, MapPinned, RotateCcw } from 'lucide-react';
 import { resolveAssetUrl } from '../engine/assetUrl';
 import { useAppStore } from '../store/useAppStore';
 import './LoadingScreen.css';
@@ -8,9 +8,10 @@ const CAMPUS_COVER = resolveAssetUrl('assets/campus-cover-v25.jpg');
 
 type LoadingScreenProps = {
   onOpenAbout: () => void;
+  mapHref: string;
 };
 
-export function LoadingScreen({ onOpenAbout }: LoadingScreenProps) {
+export function LoadingScreen({ onOpenAbout, mapHref }: LoadingScreenProps) {
   const phase = useAppStore((state) => state.phase);
   const progress = useAppStore((state) => state.progress);
   const label = useAppStore((state) => state.loadLabel);
@@ -31,7 +32,7 @@ export function LoadingScreen({ onOpenAbout }: LoadingScreenProps) {
         <header className="atlas-launch-heading">
           <span className="atlas-launch-mark"><MapPinned size={22} aria-hidden="true" /></span>
           <div>
-            <h1>中山纪念中学</h1>
+            <h1>漫游纪中</h1>
             <p className="atlas-loading-subtitle">3D 校园地图</p>
           </div>
         </header>
@@ -57,9 +58,14 @@ export function LoadingScreen({ onOpenAbout }: LoadingScreenProps) {
               {download ? <small>{download}</small> : null}
             </div>
           )}
-          <button type="button" className="atlas-launch-about" aria-haspopup="dialog" onClick={onOpenAbout}>
-            <Info size={15} aria-hidden="true" /> 关于项目
-          </button>
+          <div className="atlas-launch-links">
+            <a href={mapHref} className="atlas-launch-about">
+              <Map size={15} aria-hidden="true" /> 校园平面图
+            </a>
+            <button type="button" className="atlas-launch-about" aria-haspopup="dialog" onClick={onOpenAbout}>
+              <Info size={15} aria-hidden="true" /> 关于项目
+            </button>
+          </div>
         </div>
       </div>
     </div>

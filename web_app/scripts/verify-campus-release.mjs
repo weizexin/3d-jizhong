@@ -689,6 +689,16 @@ try {
     assert.equal(canteenEntry.steps, 3, '第二饭堂入口阶数不符');
     verifyNamedWalks(routes, '第二饭堂门前', canteenEntry.walks);
   }
+  const flagCourts = original.local_revision?.flag_sports_terrace_v26;
+  if (flagCourts) {
+    assert.equal(flagCourts.court_centers_xyz.length, 6, '升旗台应为六片篮球场');
+    assert.equal(flagCourts.badminton_courts, 3, '升旗台应为三片羽毛球场');
+    assert(Math.abs(flagCourts.football_gap_m - 5) < 0.05, '足球和篮球场交界净距异常');
+    assert(Math.abs(flagCourts.asphalt_gap_m - 5) < 0.5, '球场与道路净距异常');
+    verifyNamedWalks(routes, '升旗台体育区', flagCourts.walks);
+  }
+  const flagFrontage = original.local_revision?.flag_dorm_frontage_v26;
+  if (flagFrontage) verifyNamedWalks(routes, '升旗台对面低排宿舍', flagFrontage.walks);
   if (original.local_revision?.grade_one_front_stairs) {
     const frontStairWalks = JSON.parse(readFileSync(new URL('./data/grade-one-front-stair-walks.json', import.meta.url)));
     assert.equal(frontStairWalks.length, 6, '高一前梯缺少两侧各层及贯通走测');

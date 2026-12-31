@@ -4,6 +4,7 @@ import { CAMPUS_ASSET_REVISION, resolveAssetUrl } from '../engine/assetUrl';
 import { useIsMobile } from '../hooks/useIsMobile';
 import { useAppStore } from '../store/useAppStore';
 import type { Landmark, Pose2D } from '../types';
+import { loadTerrainContours, type TerrainContours } from '../utils/terrainContours';
 
 const DESKTOP_WIDTH = 160;
 const DESKTOP_HEIGHT = 199;
@@ -18,22 +19,6 @@ const ZONE_COLORS: Record<string, string> = {
   zone_02_campus_modern: '#58b08a',
   zone_03_foliage: '#7fbf6a',
 };
-
-interface TerrainContours {
-  source: string;
-  interval: number;
-  contours: { elevation: number; points: [x: number, z: number][] }[];
-}
-
-function isTerrainContours(data: unknown): data is TerrainContours {
-  if (!data || typeof data !== 'object') return false;
-  const { source, interval, contours } = data as Partial<TerrainContours>;
-  return typeof source === 'string' && typeof interval === 'number' && Number.isFinite(interval) && interval > 0
-    && Array.isArray(contours) && contours.length > 0
-    && contours.every((line) => line && Number.isFinite(line.elevation)
-      && Array.isArray(line.points) && line.points.length >= 2
-      && line.points.every((point) => Array.isArray(point) && point.length === 2 && point.every(Number.isFinite)));
-}
 
 /** 俯视小地图显示地标和玩家朝向，点击地标查看详情。 */
 export function Minimap() {
@@ -77,11 +62,8 @@ export function Minimap() {
   useEffect(() => {
     if (!mapVisible || !showContours || terrainContours) return;
     const controller = new AbortController();
-    fetch(resolveAssetUrl(`assets/terrain_contours.json?rev=${CAMPUS_ASSET_REVISION}`), { signal: controller.signal })
-      .then(async (response) => {
-        if (!response.ok) throw new Error(`HTTP ${response.status}`);
-        const data: unknown = await response.json();
-        if (!isTerrainContours(data)) throw new Error('等高线数据格式错误');
+    loadTerrainContours(controller.signal)
+      .then((data) => {
         if (!controller.signal.aborted) setTerrainContours(data);
       })
       .catch(() => {

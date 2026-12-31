@@ -2,6 +2,8 @@ import { ChevronLeft, Compass, Footprints, X } from 'lucide-react';
 import { getCategoryLabel, getZoneLabel } from '../constants';
 import { useIsMobile } from '../hooks/useIsMobile';
 import { useAppStore } from '../store/useAppStore';
+import { campusHref } from '../utils/campusLink';
+import { ShareCampusLink } from './ShareCampusLink';
 
 export function LandmarkCard() {
   const isMobile = useIsMobile();
@@ -48,6 +50,7 @@ export function LandmarkCard() {
           <button type="button" className="atlas-button" onClick={handleFly}>
             <Compass size={16} aria-hidden="true" /> 查看机位
           </button>
+          <ShareCampusLink label="分享地标" href={() => campusHref({ place: landmark.id })} />
           <button type="button" className="atlas-button atlas-icon-button" onClick={() => setLandmarkPanel('landmarks')} aria-label="返回地标列表" title="返回地标列表">
             <ChevronLeft size={17} aria-hidden="true" />
           </button>

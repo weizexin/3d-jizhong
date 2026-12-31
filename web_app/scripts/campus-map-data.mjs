@@ -1,0 +1,73 @@
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+
+const landmarksSource = new URL('../public/assets/landmarks.json', import.meta.url);
+const brickPathsSource = new URL('./data/grade-one-brick-path-walks.json', import.meta.url);
+const moduleId = 'virtual:campus-map';
+
+// Each guide follows the same points as a bidirectional release walk test.
+function getGuides(data) {
+  const brick = JSON.parse(readFileSync(brickPathsSource, 'utf8'))
+    .find(({ name }) => name === '状元桥接高一红砖路（偏移 0 米）').points_xyz_m;
+  const wide = data.road_rework_stage.north_terrace_and_stairs.stairs;
+  const upperPlaza = data.landmarks.find(({ id }) => id === 'upper_plaza').walk_pos;
+  const stairs = data.landmarks.find(({ id }) => id === 'terrace_stairs').walk_pos;
+  const wideConnection = [
+    ...[...wide.route].reverse(),
+    [-387.8, stairs[1], stairs[2]], [-391.1, stairs[1], stairs[2]],
+    [-394.5, upperPlaza[1], stairs[2]], [-398, upperPlaza[1], stairs[2]], upperPlaza,
+  ];
+  const art = data.local_revision.art_waterfront_v24.walks
+    .find(({ name }) => name === '右转木栈道至附楼外').points_xyz_m;
+  return [
+    {
+      id: 'grade-one-brick-path', name: '高一学堂红砖路',
+      note: '从接西侧校道的一端沿 5 米宽红砖路走到状元桥侧。',
+      points: brick,
+      stops: [
+        { index: 0, name: '西侧校道接点' },
+        { index: brick.length - 1, name: '状元桥侧红砖路口' },
+      ],
+    },
+    {
+      id: 'science-plaza-stairs', name: '理科楼宽梯至男三广场',
+      note: '理科楼侧和男生三区上层广场之间有 8 段台阶、7 处休息平台。',
+      points: wideConnection,
+      stops: [
+        { index: 0, name: '理科楼侧梯脚' },
+        { index: wide.route.length - 1, name: '梯顶转入上层步道' },
+        { index: wideConnection.length - 1, name: '男生三区上层广场' },
+      ],
+    },
+    {
+      id: 'art-lakeside-boardwalk', name: '艺术厅临湖木栈道',
+      note: '木栈道在圆馆侧门外转向，沿附楼接到石铺地。',
+      points: art,
+      stops: [
+        { index: 0, name: '圆馆侧门外' },
+        { index: 6, name: '木栈道右折处' },
+        { index: art.length - 1, name: '附楼外石铺地' },
+      ],
+    },
+  ];
+}
+
+export function campusMapData() {
+  return {
+    name: 'campus-map-data',
+    resolveId(id) {
+      if (id === moduleId) return '\0' + moduleId;
+    },
+    load(id) {
+      if (id !== '\0' + moduleId) return;
+      this.addWatchFile(fileURLToPath(landmarksSource));
+      this.addWatchFile(fileURLToPath(brickPathsSource));
+      const data = JSON.parse(readFileSync(landmarksSource, 'utf8'));
+      const { min, max, north_direction } = data.world_bounds;
+      const landmarks = data.landmarks.map(({ id, name, category, zone, position, description }) => (
+        { id, name, category, zone, position, description }
+      ));
+      return `export default ${JSON.stringify({ bounds: { min, max, north_direction }, landmarks, guides: getGuides(data) })}`;
+    },
+  };
+}

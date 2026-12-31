@@ -56,7 +56,7 @@ function drawSeal(context: CanvasRenderingContext2D, x: number, y: number, size:
   context.restore();
 }
 
-/** 在 Canvas 上合成「中山纪念中学」复古国风明信片 */
+/** 在 Canvas 上合成「漫游纪中」明信片 */
 export function drawPostcard(
   canvas: HTMLCanvasElement,
   image: HTMLImageElement,
@@ -123,7 +123,7 @@ export function drawPostcard(
   context.textAlign = 'left';
   context.fillStyle = '#3a1f18';
   context.font = `600 62px ${KAI_FONT}`;
-  context.fillText('中山纪念中学', PHOTO.x, textTop + 108);
+  context.fillText('漫游纪中', PHOTO.x, textTop + 108);
 
   context.font = `400 28px ${SANS_FONT}`;
   context.fillStyle = 'rgba(58, 31, 24, 0.78)';

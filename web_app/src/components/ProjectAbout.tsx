@@ -7,7 +7,18 @@ const SOURCE_PROJECTS = [
   { name: 'Sulflower314/3d-jizhong', url: 'https://github.com/Sulflower314/3d-jizhong', contribution: '网页模型与漫游引擎' },
 ];
 
-export function ProjectAbout({ open, onClose }: { open: boolean; onClose: () => void }) {
+const PHOTO_REQUESTS = [
+  ['升旗台体育区', '从女生宿舍一侧拍球场、校道和器材室，最好能看到足球场交界与房后坡脚。'],
+  ['男生三区和云顶路球场', '沿路拍球场四周、挡墙和草坡，也欢迎能同时看到宽梯与上层广场的照片。'],
+  ['建军篮球馆和山上宿舍', '拍馆外球场的入口、边线，以及教工和男女宿舍的楼号、入户平台与上山路。'],
+  ['新美术楼和艺术厅', '拍新美术楼与看台之间的通道，以及艺术厅至音乐教学楼连廊的门口和楼层。'],
+  ['牌坊旁两层小楼', '拍正面、健身房入口和停放观光车的一侧。'],
+  ['寿屏公园与校园接壤处', '能辨认入口、道路和围墙位置的航拍、平面图或现场照片。'],
+];
+
+type ProjectAboutProps = { open: boolean; onClose: () => void; onContribute?: () => void };
+
+export function ProjectAbout({ open, onClose, onContribute }: ProjectAboutProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
 
   useEffect(() => {
@@ -39,7 +50,7 @@ export function ProjectAbout({ open, onClose }: { open: boolean; onClose: () => 
           </div>
 
           <p className="atlas-project-overview">
-            这个校园漫游受 Candy-985 和 Sulflower314 的作品启发。我从 Sulflower314 的网页版创建了这个 fork，继续对照校园实拍、地图和校友提供的资料，补全地形、道路与建筑细节，也让浏览器里的校园漫游更好用。
+            我是中山纪念中学的校友。受 Candy-985 的校园模型和 Sulflower314 的网页版启发，我从原网页项目创建了这个 fork，和校友一起用实拍、地图与记忆把校园一点点补回来。
           </p>
 
           <a className="atlas-project-repository" href={FORK_URL} target="_blank" rel="noreferrer">
@@ -63,11 +74,17 @@ export function ProjectAbout({ open, onClose }: { open: boolean; onClose: () => 
             </ul>
           </section>
 
-          <details className="atlas-source-details">
-            <summary>模型与地图资料</summary>
-            <p>教学楼修订来自 v50 校园工程。兰溪湖和桥线依据已有的校位资料。地图底稿包含 <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap 贡献者</a>的数据。</p>
-            <p>小地图等高线来自随附的地形格网。第三饭堂与理科楼的相对高程按校友核对值用于三维场坪和石阶。</p>
-          </details>
+          <section className="atlas-project-photo-requests" aria-labelledby="atlas-project-photo-title">
+            <h3 id="atlas-project-photo-title">目前最缺的照片和资料</h3>
+            <ul>
+              {PHOTO_REQUESTS.map(([place, details]) => (
+                <li key={place}><strong>{place}</strong>　{details}</li>
+              ))}
+            </ul>
+            {onContribute && (
+              <button type="button" className="atlas-button" onClick={onContribute}>补充资料</button>
+            )}
+          </section>
         </>
       )}
     </dialog>

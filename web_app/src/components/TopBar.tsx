@@ -1,9 +1,12 @@
-import { Check, ChevronRight, Eye, EyeOff, ImagePlus, Info, Map, MapPinned, Moon, Search, SlidersHorizontal, Sun, Sunrise, Sunset, Volume2, VolumeX, X } from 'lucide-react';
+import { Check, ChevronRight, Eye, EyeOff, Image, ImagePlus, Info, Map, MapPinned, Moon, Search, SlidersHorizontal, Sun, Sunrise, Sunset, Volume2, VolumeX, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { ZONE_ORDER, ZONE_SHORT_LABELS } from '../constants';
+import { CAMPUS_ASSET_REVISION } from '../engine/assetUrl';
 import { TIME_OF_DAY_ORDER, TIME_OF_DAY_PRESETS } from '../engine/timeOfDay';
 import { useAppStore, WALK_SPEED_RANGE } from '../store/useAppStore';
 import type { QualityPreset, TimeOfDayKey, ZoneStatus } from '../types';
+import { campusHref } from '../utils/campusLink';
+import { ShareCampusLink } from './ShareCampusLink';
 
 const TIME_ICONS = { morning: Sunrise, noon: Sun, sunset: Sunset, night: Moon } satisfies Record<TimeOfDayKey, typeof Sun>;
 const QUALITY_OPTIONS: { value: QualityPreset; label: string }[] = [
@@ -18,7 +21,9 @@ const ZONE_STATUS_LABEL: Record<ZoneStatus, string> = {
   error: '加载失败',
 };
 
-function ViewSettings({ onClose, onOpenAbout }: { onClose: () => void; onOpenAbout: () => void }) {
+function ViewSettings({ onClose, onOpenAbout, onChooseReference }: {
+  onClose: () => void; onOpenAbout: () => void; onChooseReference: () => void;
+}) {
   const timeOfDay = useAppStore((state) => state.timeOfDay);
   const setTimeOfDay = useAppStore((state) => state.setTimeOfDay);
   const quality = useAppStore((state) => state.qualityPreset);
@@ -91,6 +96,14 @@ function ViewSettings({ onClose, onOpenAbout }: { onClose: () => void; onOpenAbo
         <button type="button" className="atlas-button" onClick={toggleAudio} aria-pressed={audioEnabled}>
           <AudioIcon size={16} aria-hidden="true" /> 环境音
         </button>
+        <ShareCampusLink label="分享当前机位" href={() => {
+          const { engine, selectedLandmark } = useAppStore.getState();
+          const camera = engine?.getCameraViewpoint();
+          return camera ? campusHref({ place: selectedLandmark?.id, camera, revision: CAMPUS_ASSET_REVISION }) : null;
+        }} />
+        <button type="button" className="atlas-button" onClick={() => { onChooseReference(); onClose(); }}>
+          <Image size={16} aria-hidden="true" /> 对照本地实拍
+        </button>
       </div>
 
       <div className="atlas-settings-status">
@@ -113,9 +126,11 @@ function ViewSettings({ onClose, onOpenAbout }: { onClose: () => void; onOpenAbo
   );
 }
 
-export function TopBar({ onOpenContribution, onOpenAbout }: {
+export function TopBar({ onOpenContribution, onOpenAbout, onChooseReference, mapHref }: {
   onOpenContribution: () => void;
   onOpenAbout: () => void;
+  onChooseReference: () => void;
+  mapHref: string;
 }) {
   const landmarkPanel = useAppStore((state) => state.landmarkPanel);
   const setLandmarkPanel = useAppStore((state) => state.setLandmarkPanel);
@@ -144,7 +159,7 @@ export function TopBar({ onOpenContribution, onOpenAbout }: {
         <div className="atlas-brand">
           <span className="atlas-brand-mark"><MapPinned size={21} aria-hidden="true" /></span>
           <div>
-            <h1>中山纪念中学</h1>
+            <h1>漫游纪中</h1>
             <p>3D 校园地图</p>
           </div>
         </div>
@@ -156,8 +171,11 @@ export function TopBar({ onOpenContribution, onOpenAbout }: {
             <Search size={17} aria-hidden="true" /> <span>地标</span>
           </button>
           <button type="button" className="atlas-button" aria-label="小地图" aria-pressed={showMap} onClick={toggleMap}>
-            <Map size={17} aria-hidden="true" /> <span>小地图</span>
+            <MapPinned size={17} aria-hidden="true" /> <span>小地图</span>
           </button>
+          <a className="atlas-button" href={mapHref} aria-label="校园平面图" title="校园平面图">
+            <Map size={17} aria-hidden="true" /> <span>平面图</span>
+          </a>
           <button type="button" className="atlas-button" aria-label="地标标签" aria-pressed={showLabels}
             title={showLabels ? '隐藏地标标签' : '显示地标标签'} onClick={toggleLabels}>
             <LabelIcon size={17} aria-hidden="true" /> <span>标签</span>
@@ -183,7 +201,7 @@ export function TopBar({ onOpenContribution, onOpenAbout }: {
       {settingsOpen ? (
         <>
           <div className="atlas-menu-backdrop" onClick={closeSettings} aria-hidden="true" />
-          <ViewSettings onClose={closeSettings} onOpenAbout={onOpenAbout} />
+          <ViewSettings onClose={closeSettings} onOpenAbout={onOpenAbout} onChooseReference={onChooseReference} />
         </>
       ) : null}
     </header>

@@ -8,13 +8,16 @@ import { LoadingScreen } from './components/LoadingScreen';
 import { Minimap } from './components/Minimap';
 import { MobileControls } from './components/MobileControls';
 import { ModeSwitcher } from './components/ModeSwitcher';
+import { PhotoComparison } from './components/PhotoComparison';
 import { PhotoFrameModal } from './components/PhotoFrameModal';
 import { ProjectAbout } from './components/ProjectAbout';
 import { TopBar } from './components/TopBar';
 import { WalkHints } from './components/WalkHints';
 import { WorldEngine } from './engine/WorldEngine';
+import { CAMPUS_ASSET_REVISION } from './engine/assetUrl';
 import { useAppStore } from './store/useAppStore';
 import type { WalkStatus } from './types';
+import { campusHref, readCampusLink } from './utils/campusLink';
 
 export default function App() {
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -26,6 +29,13 @@ export default function App() {
   const audioEnabled = useAppStore((state) => state.audioEnabled);
   const selectedLandmark = useAppStore((state) => state.selectedLandmark);
   const [walkStatus, setWalkStatus] = useState<WalkStatus>(null);
+  const [referencePhoto, setReferencePhoto] = useState<File | null>(null);
+  const referenceFile = useRef<HTMLInputElement>(null);
+  const [entry] = useState(() => readCampusLink(window.location.href));
+  const flatMap = campusHref({
+    view: 'map', place: selectedLandmark?.id ?? entry.place,
+    route: selectedLandmark ? undefined : entry.route, reverse: entry.reverse,
+  });
 
   useEffect(() => {
     const container = containerRef.current;
@@ -40,10 +50,23 @@ export default function App() {
       },
       onReady: () => {
         const data = engine.getData();
+        const store = useAppStore.getState();
         if (data) {
-          useAppStore.getState().setLandmarks(data.landmarks, data.world_bounds);
+          store.setLandmarks(data.landmarks, data.world_bounds);
+          const place = data.landmarks.find(({ id }) => id === entry.place);
+          const viewApplied = entry.camera ? engine.showCameraViewpoint(entry.camera) : false;
+          if (place) {
+            store.selectLandmark(place, { fly: false });
+            if (!viewApplied) engine.showCameraViewpoint({ position: place.camera_pos, target: place.camera_target, mode: 'orbit' });
+          }
+          if (entry.camera && viewApplied) {
+            if (entry.revision && entry.revision !== CAMPUS_ASSET_REVISION) store.showToast('正在用现行模型打开旧版机位');
+            if (entry.walk) engine.walkFromViewpoint(entry.camera);
+          } else if (entry.camera || (entry.place && !place)) {
+            store.showToast('链接中的地点或机位暂不可用');
+          }
         }
-        useAppStore.getState().setReady();
+        store.setReady();
       },
       onError: (message) => {
         useAppStore.getState().setError(message);
@@ -75,7 +98,7 @@ export default function App() {
       useAppStore.getState().setEngine(null);
       engine.dispose();
     };
-  }, []);
+  }, [entry]);
 
   useEffect(() => {
     engine?.setAudioEnabled(audioEnabled);
@@ -109,6 +132,7 @@ export default function App() {
         case 'r': store.resetToGate(); break;
         case 'escape':
           if (store.photoDataUrl) store.closePhoto();
+          else if (referencePhoto) setReferencePhoto(null);
           else if (store.landmarkPanel !== 'none') store.setLandmarkPanel('none');
           else return;
           break;
@@ -119,7 +143,7 @@ export default function App() {
 
     window.addEventListener('keydown', handleShortcut);
     return () => window.removeEventListener('keydown', handleShortcut);
-  }, [engine, phase, contextLost, dialog]);
+  }, [engine, phase, contextLost, dialog, referencePhoto]);
 
   useEffect(() => {
     if (!toast) return;
@@ -139,6 +163,8 @@ export default function App() {
           <TopBar
             onOpenContribution={() => setDialog('contribution')}
             onOpenAbout={() => setDialog('about')}
+            onChooseReference={() => referenceFile.current?.click()}
+            mapHref={flatMap}
           />
           <LandmarkSidebar />
           <LandmarkCard />
@@ -147,8 +173,23 @@ export default function App() {
           <WalkHints />
           <ModeSwitcher walkStatus={walkStatus} />
           <PhotoFrameModal />
+          {referencePhoto ? <PhotoComparison photo={referencePhoto} onClose={() => setReferencePhoto(null)} /> : null}
+          <input
+            ref={referenceFile}
+            type="file"
+            accept="image/jpeg,image/png,image/webp,image/avif"
+            aria-label="选择本地对照照片"
+            hidden
+            onChange={(event) => {
+              const file = event.currentTarget.files?.[0];
+              event.currentTarget.value = '';
+              if (file) setReferencePhoto(file);
+            }}
+          />
         </>
       ) : null}
+
+      <ProjectAbout open={dialog === 'about'} onClose={() => setDialog(null)} onContribute={() => setDialog('contribution')} />
 
       <ContributionModal
         open={dialog === 'contribution'}
@@ -156,9 +197,7 @@ export default function App() {
         onClose={() => setDialog(null)}
       />
 
-      <ProjectAbout open={dialog === 'about'} onClose={() => setDialog(null)} />
-
-      <LoadingScreen onOpenAbout={() => setDialog('about')} />
+      <LoadingScreen onOpenAbout={() => setDialog('about')} mapHref={flatMap} />
 
       {contextLost ? (
         <CampusRecovery title="校园画面暂时中断" description="正在等待图形环境恢复，也可以重新加载校园。" />

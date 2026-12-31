@@ -3,6 +3,7 @@ import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import type {
+  CameraViewpoint,
   Landmark,
   LandmarksData,
   PaletteData,
@@ -11,6 +12,7 @@ import type {
   ProjectedLandmark,
   QualityPreset,
   TimeOfDayKey,
+  Vec3Tuple,
   WalkStatus,
   ZoneId,
   ZoneStatus,
@@ -92,6 +94,7 @@ interface CampusTile {
   zone: ZoneId;
   url: string;
   priority: number;
+  bounds?: { min: Vec3Tuple; max: Vec3Tuple };
   completeInShell?: boolean;
 }
 
@@ -176,6 +179,7 @@ export class WorldEngine {
   private labelViewport: DOMRectReadOnly | null = null;
   private labelProjectionDirty = true;
   private readonly tmpVector = new THREE.Vector3();
+  private readonly detailAnchor = new THREE.Vector3();
   private readonly raycaster = new THREE.Raycaster();
   private readonly pointerNdc = new THREE.Vector2();
   private readonly pickableMeshes = new Set<THREE.Mesh>();
@@ -494,7 +498,22 @@ export class WorldEngine {
 
     const work = async () => {
       while (!this.disposed && pending.length > 0) {
-        const tile = pending.shift()!;
+        const anchor = this.player?.getDetailAnchor(this.detailAnchor);
+        let next = 0;
+        let bestScore = Infinity;
+        if (anchor) {
+          for (const [index, tile] of pending.entries()) {
+            const bounds = tile.bounds;
+            if (!bounds) continue;
+            const dx = Math.max(bounds.min[0] - anchor.x, anchor.x - bounds.max[0], 0);
+            const dz = Math.max(bounds.min[2] - anchor.z, anchor.z - bounds.max[2], 0);
+            const score = Math.hypot(dx, dz) + (tile.zone === 'zone_03_foliage' ? 75 : 0);
+            if (score >= bestScore) continue;
+            bestScore = score;
+            next = index;
+          }
+        }
+        const [tile] = pending.splice(next, 1);
         const state = zones.get(tile.zone)!;
         try {
           const url = resolveAssetUrl(`assets/${tile.url}`);
@@ -521,7 +540,9 @@ export class WorldEngine {
 
   private mountTiles(): void {
     if (this.pendingTiles.length === 0) return;
-    for (const { tile, group, done } of this.pendingTiles.splice(0)) {
+    const deadline = performance.now() + (this.isMobile ? 3 : 5);
+    while (this.pendingTiles.length > 0) {
+      const { tile, group, done } = this.pendingTiles.shift()!;
       this.adoptZone(group, tile.zone, { tiled: true });
       const shell = this.shellTiles.get(tile.id);
       if (shell) {
@@ -535,6 +556,7 @@ export class WorldEngine {
         this.shellTiles.delete(tile.id);
       }
       done();
+      if (performance.now() >= deadline) break;
     }
     this.tileFramePending = true;
   }
@@ -1344,6 +1366,31 @@ export class WorldEngine {
   walkToLandmark(landmark: Landmark): void {
     this.runWalkAction((player) => {
       if (!player.walkToLandmark(landmark)) this.callbacks.onWalkStatus?.('unavailable');
+    });
+  }
+
+  getCameraViewpoint(): CameraViewpoint | null {
+    return this.player?.getCameraViewpoint() ?? null;
+  }
+
+  showCameraViewpoint(viewpoint: CameraViewpoint): boolean {
+    if (!this.player || !this.data) return false;
+    const { min, max } = this.data.world_bounds;
+    const [x, y, z] = viewpoint.position;
+    const distance = this.tmpVector.fromArray(viewpoint.position).distanceTo(new THREE.Vector3(...viewpoint.target));
+    if (x < min[0] - 1300 || x > max[0] + 1300 || y < min[1] - 5 || y > max[1] + 1300 ||
+        z < min[2] - 1300 || z > max[2] + 1300 || !Number.isFinite(distance) || distance < 0.01 || distance > 1400) {
+      return false;
+    }
+    this.cancelWalkAction();
+    this.player.showCameraViewpoint(viewpoint);
+    this.needsDraw = true;
+    return true;
+  }
+
+  walkFromViewpoint(viewpoint: CameraViewpoint): void {
+    this.runWalkAction((player) => {
+      if (!player.walkFromViewpoint(viewpoint)) this.callbacks.onWalkStatus?.('unavailable');
     });
   }
 

@@ -106,6 +106,12 @@
   font-size: 13px;
 }
 
+.atlas-launch-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+}
+
 .atlas-launch-about:hover {
   color: var(--atlas-ink);
   background: var(--atlas-selected);
