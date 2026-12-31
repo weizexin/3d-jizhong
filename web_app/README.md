@@ -80,6 +80,6 @@ python3 scripts/compact-campus-glb.py public/assets /path/to/compact-assets
 
 ## 上游基础导出
 
-校园核心三维底模来自 [Candy-985/modeling](https://github.com/Candy-985/modeling)，漫游引擎与基础网页模型来自 [Sulflower314/3d-jizhong](https://github.com/Sulflower314/3d-jizhong)。当前地标文件记录的上游 Web 底稿提交为 `1547bd89`。站内署名位于「设置 → 模型与资料来源」。
+校园核心三维底模来自 [Candy-985/modeling](https://github.com/Candy-985/modeling)，漫游引擎与基础网页模型来自 [Sulflower314/3d-jizhong](https://github.com/Sulflower314/3d-jizhong)。当前地标文件记录的上游 Web 底稿提交为 `1547bd89`。站内的项目概述、署名和 GitHub 链接位于「设置 → 关于项目」。加载时也可以打开同一面板。
 
 历史基础导出以 `upstream_ref/中山纪念中学_漫游版.blend` 作为输入，由 [Blender 导出脚本](../blender_pipeline/export_upstream_web.py) 生成基础 Web 资产。其参数和依赖见脚本入口，[上游验收脚本](../blender_pipeline/qa/verify_web_export.py) 与[历史导出报告](public/assets/export_report.json) 对应该基础版本。此分支的修订模型则使用相应的 Blender 工程、定位图形和地形格网逐步更新。只启动或构建网页时，直接使用仓库中现成的发布资源。

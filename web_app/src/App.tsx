@@ -9,6 +9,7 @@ import { Minimap } from './components/Minimap';
 import { MobileControls } from './components/MobileControls';
 import { ModeSwitcher } from './components/ModeSwitcher';
 import { PhotoFrameModal } from './components/PhotoFrameModal';
+import { ProjectAbout } from './components/ProjectAbout';
 import { TopBar } from './components/TopBar';
 import { WalkHints } from './components/WalkHints';
 import { WorldEngine } from './engine/WorldEngine';
@@ -18,7 +19,7 @@ import type { WalkStatus } from './types';
 export default function App() {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const [contextLost, setContextLost] = useState(false);
-  const [contributionOpen, setContributionOpen] = useState(false);
+  const [dialog, setDialog] = useState<'contribution' | 'about' | null>(null);
   const phase = useAppStore((state) => state.phase);
   const toast = useAppStore((state) => state.toast);
   const engine = useAppStore((state) => state.engine);
@@ -85,11 +86,11 @@ export default function App() {
   }, [engine, selectedLandmark]);
 
   useEffect(() => {
-    engine?.setUiInputBlocked(contributionOpen);
-  }, [engine, contributionOpen]);
+    engine?.setUiInputBlocked(dialog !== null);
+  }, [engine, dialog]);
 
   useEffect(() => {
-    if (phase !== 'ready' || engine?.isMobile || contextLost || contributionOpen) return;
+    if (phase !== 'ready' || engine?.isMobile || contextLost || dialog) return;
 
     const handleShortcut = (event: KeyboardEvent) => {
       if (event.repeat || event.isComposing || event.defaultPrevented ||
@@ -118,7 +119,7 @@ export default function App() {
 
     window.addEventListener('keydown', handleShortcut);
     return () => window.removeEventListener('keydown', handleShortcut);
-  }, [engine, phase, contextLost, contributionOpen]);
+  }, [engine, phase, contextLost, dialog]);
 
   useEffect(() => {
     if (!toast) return;
@@ -135,7 +136,10 @@ export default function App() {
       {phase === 'ready' ? (
         <>
           <FloatingLabels />
-          <TopBar onOpenContribution={() => setContributionOpen(true)} />
+          <TopBar
+            onOpenContribution={() => setDialog('contribution')}
+            onOpenAbout={() => setDialog('about')}
+          />
           <LandmarkSidebar />
           <LandmarkCard />
           <Minimap />
@@ -147,12 +151,14 @@ export default function App() {
       ) : null}
 
       <ContributionModal
-        open={contributionOpen}
+        open={dialog === 'contribution'}
         initialLocation={selectedLandmark?.name ?? ''}
-        onClose={() => setContributionOpen(false)}
+        onClose={() => setDialog(null)}
       />
 
-      <LoadingScreen />
+      <ProjectAbout open={dialog === 'about'} onClose={() => setDialog(null)} />
+
+      <LoadingScreen onOpenAbout={() => setDialog('about')} />
 
       {contextLost ? (
         <CampusRecovery title="校园画面暂时中断" description="正在等待图形环境恢复，也可以重新加载校园。" />

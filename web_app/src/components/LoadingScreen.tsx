@@ -1,11 +1,16 @@
-import { MapPinned, RotateCcw } from 'lucide-react';
+import { Info, MapPinned, RotateCcw } from 'lucide-react';
 import { resolveAssetUrl } from '../engine/assetUrl';
 import { useAppStore } from '../store/useAppStore';
+import './LoadingScreen.css';
 
 const BYTES_PER_MB = 1_000_000;
 const CAMPUS_COVER = resolveAssetUrl('assets/campus-cover-v24.jpg');
 
-export function LoadingScreen() {
+type LoadingScreenProps = {
+  onOpenAbout: () => void;
+};
+
+export function LoadingScreen({ onOpenAbout }: LoadingScreenProps) {
   const phase = useAppStore((state) => state.phase);
   const progress = useAppStore((state) => state.progress);
   const label = useAppStore((state) => state.loadLabel);
@@ -21,32 +26,41 @@ export function LoadingScreen() {
     : null;
 
   return (
-    <div className="atlas-loading">
-      <div className="atlas-loading-copy">
-        <span className="atlas-brand-mark atlas-loading-mark"><MapPinned size={23} aria-hidden="true" /></span>
-        <h1>中山纪念中学</h1>
-        <p className="atlas-loading-subtitle">3D 校园地图</p>
-        {phase === 'error' ? (
-          <div role="alert" className="atlas-load-error">
-            <p>校园模型加载失败</p>
-            {errorMessage ? <small>{errorMessage}</small> : null}
-            <button type="button" className="atlas-button atlas-primary-button" onClick={() => window.location.reload()}>
-              <RotateCcw size={17} aria-hidden="true" /> 重新加载
-            </button>
+    <div className="atlas-loading atlas-launch">
+      <div className="atlas-launch-sheet">
+        <header className="atlas-launch-heading">
+          <span className="atlas-launch-mark"><MapPinned size={22} aria-hidden="true" /></span>
+          <div>
+            <h1>中山纪念中学</h1>
+            <p className="atlas-loading-subtitle">3D 校园地图</p>
           </div>
-        ) : (
-          <div className="atlas-loading-status">
-            <div className="atlas-progress-label">
-              <span>{label}</span>
-              <strong>{percent}%</strong>
+        </header>
+        <figure className="atlas-loading-map">
+          <img src={CAMPUS_COVER} alt="中山纪念中学三维鸟瞰" width={1440} height={900} decoding="async" fetchPriority="low" />
+        </figure>
+        <div className="atlas-launch-controls">
+          {phase === 'error' ? (
+            <div role="alert" className="atlas-load-error">
+              <p>校园模型加载失败</p>
+              {errorMessage ? <small>{errorMessage}</small> : null}
+              <button type="button" className="atlas-button atlas-primary-button" onClick={() => window.location.reload()}>
+                <RotateCcw size={17} aria-hidden="true" /> 重新加载
+              </button>
             </div>
-            <progress className="atlas-progress" max={100} value={percent} aria-label="校园模型加载进度" />
-            {download ? <small>{download}</small> : null}
-          </div>
-        )}
-      </div>
-      <div className="atlas-loading-map">
-        <img src={CAMPUS_COVER} alt="中山纪念中学三维鸟瞰" width={1440} height={900} decoding="async" fetchPriority="low" />
+          ) : (
+            <div className="atlas-loading-status">
+              <div className="atlas-progress-label">
+                <span>{label}</span>
+                <strong aria-hidden="true">{percent}%</strong>
+              </div>
+              <progress className="atlas-progress" max={100} value={percent} aria-label="校园模型加载进度" />
+              {download ? <small>{download}</small> : null}
+            </div>
+          )}
+          <button type="button" className="atlas-launch-about" aria-haspopup="dialog" onClick={onOpenAbout}>
+            <Info size={15} aria-hidden="true" /> 关于项目
+          </button>
+        </div>
       </div>
     </div>
   );
