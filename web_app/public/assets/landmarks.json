@@ -1547,34 +1547,34 @@
       "zone": "zone_02_campus_modern",
       "zone_asset": "assets/zones/zone_02_campus_modern.glb",
       "position": [
-        -52.80044,
+        -57.309,
         0.503,
-        248.6407
+        253.543
       ],
       "camera_pos": [
-        -52.80044,
+        -57.309,
         52.3,
-        328.68867
+        333.59096999999997
       ],
       "camera_target": [
-        -52.80044,
+        -57.309,
         0.8,
-        248.6407
+        253.543
       ],
-      "description": "八条塑胶跑道环绕足球场。西看台有二十排阶梯座席，中央为四排主席台。浅翠色钢顶棚从两端向中间分三级升高。沿看台两端进入底层，可见贯通的六十米风雨跑道。",
+      "description": "标准 400 米八道塑胶跑道环绕足球场，西侧接体育场看台。",
       "blender_position": [
-        -52.80044,
-        -248.6407,
+        -57.309,
+        -253.543,
         0.503
       ],
       "blender_camera_pos": [
-        -52.80044,
-        -328.68867,
+        -57.309,
+        -333.59096999999997,
         52.3
       ],
       "blender_camera_target": [
-        -52.80044,
-        -248.6407,
+        -57.309,
+        -253.543,
         0.8
       ],
       "survey": {
@@ -8564,36 +8564,46 @@
       "category": "other",
       "zone": "zone_02_campus_modern",
       "zone_asset": "assets/zones/zone_02_campus_modern.glb",
-      "description": "沿既有看台北楼地脚重建的两层配套操房，骑楼外廊与球场一侧的露天石梯。",
+      "description": "横向贴近田径场北弧的两层红砖操房。骑楼外廊朝跑道，从右端露天石梯可上二层外廊。",
       "position": [
-        -110.58,
+        -90,
         0.01,
-        115
+        157.23
       ],
       "blender_position": [
-        -110.58000183105469,
-        -115,
-        0.009999999776482582
+        -90,
+        -157.23,
+        0.01
       ],
       "camera_pos": [
-        -93.6,
+        -82.4,
         4.5,
-        107.4
+        174.21
       ],
       "blender_camera_pos": [
-        -93.5999984741211,
-        -107.4000015258789,
+        -82.4,
+        -174.21,
         4.5
       ],
       "camera_target": [
-        -110.6,
+        -90,
         3.7,
-        115
+        157.21
       ],
       "blender_camera_target": [
-        -110.5999984741211,
-        -115,
-        3.700000047683716
+        -90,
+        -157.21,
+        3.7
+      ],
+      "walk_pos": [
+        -87.96,
+        0.02,
+        163.67
+      ],
+      "blender_walk_pos": [
+        -87.96,
+        -163.67,
+        0.02
       ]
     },
     {
@@ -9065,29 +9075,29 @@
   "export_stats": {
     "zone_01_heritage_core.glb": {
       "path": "web_app/public/assets/zones/zone_01_heritage_core.glb",
-      "bytes": 26335480,
-      "size_mb": 25.115,
-      "size_mb_decimal": 26.335,
-      "faces": 1805261,
+      "bytes": 26399484,
+      "size_mb": 25.177,
+      "size_mb_decimal": 26.399,
+      "faces": 1806142,
       "objects": 199,
       "materials_count": 213,
       "draco_enabled": true,
       "max_bytes_limit": 25000000,
       "max_faces_limit": null,
-      "sha256": "3dccf944f9ba2f52a096cc321f520653aeb341adab6a9b3a4c80a260066ec47b"
+      "sha256": "4e5decd5a8ad1afe568d8af0410437fbc87ed2e460a8213b80ab24a9d811ef68"
     },
     "zone_02_campus_modern.glb": {
       "path": "web_app/public/assets/zones/zone_02_campus_modern.glb",
-      "bytes": 17463552,
-      "size_mb": 16.655,
-      "size_mb_decimal": 17.464,
-      "faces": 1005970,
-      "objects": 235,
-      "materials_count": 348,
+      "bytes": 17692312,
+      "size_mb": 16.873,
+      "size_mb_decimal": 17.692,
+      "faces": 1005116,
+      "objects": 238,
+      "materials_count": 349,
       "draco_enabled": true,
       "max_bytes_limit": 25000000,
       "max_faces_limit": null,
-      "sha256": "0655d320645cd4be73c08aae62eacc3e441aae07644042a1a91cbafcd1f042e3"
+      "sha256": "ca3bce738d5a8c1ba3974c24b8c981b8bc269af9948ea9aa9e0ac07b84fab816"
     },
     "zone_03_foliage.glb": {
       "path": "web_app/public/assets/zones/zone_03_foliage.glb",
@@ -9104,16 +9114,16 @@
     },
     "campus_collider.glb": {
       "path": "web_app/public/assets/colliders/campus_collider.glb",
-      "bytes": 3992920,
-      "size_mb": 3.808,
-      "size_mb_decimal": 3.993,
-      "faces": 246904,
-      "objects": 186,
+      "bytes": 4221624,
+      "size_mb": 4.026,
+      "size_mb_decimal": 4.222,
+      "faces": 246780,
+      "objects": 188,
       "materials_count": 0,
       "draco_enabled": true,
       "max_bytes_limit": 8000000,
       "max_faces_limit": 180000,
-      "sha256": "f0e01f6bdae4976572c3ffaf076b7d2cb1938863433ab36ebd7a2ca7e600b7e4"
+      "sha256": "10ef434d12d879252b5aa4c6e8c0e85dcf6595836f6fddaed47db0bde9dd5979"
     },
     "academies_v50.glb": {
       "bytes": 62290264,
@@ -9165,7 +9175,7 @@
   "local_revision": {
     "grade_two_house": 22,
     "science_hall": 29,
-    "map_version": 32,
+    "map_version": 33,
     "contour_interval_m": 5,
     "grade_two_row_residuals_m": [
       1.023,
@@ -43574,6 +43584,240 @@
         "681c1f1f"
       ],
       "source": "三门净空内仅下压盖住已有石砖分缝的旧地表。行走标高沿用原模型碰撞。"
+    },
+    "small_ball_gym_rock_mat_v33": {
+      "footprint_xz_m": {
+        "x": [
+          -327.65,
+          -321.43
+        ],
+        "z": [
+          16.9,
+          39.5
+        ]
+      },
+      "top_y_m": -0.061,
+      "reference_photos": [
+        "6c5010c7"
+      ],
+      "planter_bands_xz_m": [
+        {
+          "x": [
+            -329.28,
+            -321.86
+          ],
+          "z": [
+            13.02,
+            19.12
+          ]
+        },
+        {
+          "x": [
+            -329.28,
+            -321.86
+          ],
+          "z": [
+            25.97,
+            32.04
+          ]
+        }
+      ],
+      "source": "贴原攀岩墙的保守宽度候选。两座错误的岩墙前树池按可见和碰撞同步清理。垫外缘和围栏待现场对位。"
+    },
+    "small_ball_gym_road_orphan_leaves_v33": {
+      "source_object": "O6 · 两馆林荫步道 · 细部",
+      "material": "O6 · 草坪",
+      "bounds_world_m": [
+        {
+          "x": [
+            -338.06,
+            -337
+          ],
+          "y": [
+            5.51,
+            7.42
+          ],
+          "z": [
+            17.03,
+            19.94
+          ],
+          "expectedFaces": 18
+        },
+        {
+          "x": [
+            -338.06,
+            -337
+          ],
+          "y": [
+            5.51,
+            7.42
+          ],
+          "z": [
+            32.5,
+            35.73
+          ],
+          "expectedFaces": 20
+        }
+      ],
+      "removed_faces": 38,
+      "source": "俯视和步行高度像素反投影，定位两块被旧裁剪留下的独立树冠片。仅清理可见面。"
+    },
+    "main_road_grass_clearance_v33": {
+      "source": "v32 全校三线可见/碰撞审计，原柏油与碰撞交集",
+      "windows": [
+        {
+          "route_id": "first-07/1",
+          "station_range_m": [
+            14.9,
+            69.0
+          ],
+          "bounds_xz_m": [
+            -268.1542,
+            -275.2959,
+            -257.0795,
+            -220.8718
+          ],
+          "grass_removed_m2": 319.74
+        },
+        {
+          "route_id": "pool-crosslink/1",
+          "station_range_m": [
+            8.5,
+            40.0
+          ],
+          "bounds_xz_m": [
+            -312.8509,
+            -101.2356,
+            -281.0837,
+            -93.6157
+          ],
+          "grass_removed_m2": 181.59
+        },
+        {
+          "route_id": "pool-crosslink/1",
+          "station_range_m": [
+            45.5,
+            64.7
+          ],
+          "bounds_xz_m": [
+            -275.8997,
+            -102.5048,
+            -256.4161,
+            -95.5206
+          ],
+          "grass_removed_m2": 107.253
+        }
+      ]
+    },
+    "northwest_senior_road_grass_v33": {
+      "source": "v32 全校三线可见/碰撞审计，原柏油与碰撞交集",
+      "windows": [
+        {
+          "route_id": "first-38/1",
+          "station_range_m": [
+            14.25,
+            36.75
+          ],
+          "bounds_xz_m": [
+            -301.1217,
+            -291.9957,
+            -279.2162,
+            -284.849
+          ],
+          "grass_removed_m2": 129.459
+        },
+        {
+          "route_id": "first-38/1",
+          "station_range_m": [
+            50.1,
+            55.75
+          ],
+          "bounds_xz_m": [
+            -319.7343,
+            -290.0851,
+            -314.7569,
+            -283.8548
+          ],
+          "grass_removed_m2": 27.519
+        }
+      ]
+    },
+    "track_400_cad_stand_v33": {
+      "track_center_xz_m": [
+        -57.309,
+        253.454
+      ],
+      "football_center_xz_m": [
+        -57.309,
+        253.543
+      ],
+      "one_lane_measured_radius_m": 36.8,
+      "straight_m": 84.39,
+      "lane_width_m": 1.22,
+      "lanes": 8,
+      "outer_lane_radius_m": 46.26,
+      "paved_apron_radius_m": 47.18,
+      "stand_seam_xyz_m": {
+        "x": [
+          -106.83,
+          -104.42
+        ],
+        "z": [
+          210.05,
+          298.15
+        ],
+        "y": [
+          0.081,
+          0.3745
+        ]
+      },
+      "cad_reference": "13 平面按看台 1–16 轴 86 米接场边，选米制定标。保持现看台实体和地表标高。",
+      "site_vertical_basis": "原模型局部标高，球场至跑道真实3米落差另案。"
+    },
+    "north_track_training_house_position_v33": {
+      "original_center_xyz_m": [
+        -110.58,
+        0,
+        115
+      ],
+      "destination_center_xyz_m": [
+        -90,
+        0,
+        157.23
+      ],
+      "yaw_change_degrees": -90,
+      "building_bounds_xyz_m": {
+        "min": [
+          -102.125,
+          -0.235,
+          150.43
+        ],
+        "max": [
+          -77.875,
+          7.22,
+          163.3
+        ]
+      },
+      "reference_photos": [
+        "43a9f98a",
+        "b55baf53"
+      ],
+      "source": "校友红框、两期卫星和操房实拍约束走向。根据标准400米跑道北弧与操房外包约5米复位，维持现楼地面标高。"
+    },
+    "north_track_training_house_stair_opening_v33": {
+      "site": "田径场 · 北侧两层操房",
+      "original_mesh_coordinates": {
+        "x": [
+          -106.84,
+          -105.28
+        ],
+        "z": [
+          108.83,
+          112.85
+        ]
+      },
+      "top_y_m": 3.2,
+      "source": "沿原操房外梯开二层廊板梯口，为现外梯留净空。梯口两侧补原色扶栏，保留外梯、原栏杆和上落脚点。"
     }
   },
   "horizontal_scale": 1.078,

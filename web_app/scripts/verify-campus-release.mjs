@@ -931,6 +931,21 @@ try {
     verifyNamedWalks(routes, '牌坊前交叉口及三门', gateRoad.walks);
     surfaceGroups.push(...gateRoad.surface_groups);
   }
+  if (original.local_revision?.main_road_grass_clearance_v33) {
+    const roads = JSON.parse(readFileSync(new URL('./data/main-road-grass-clearance-v33.json', import.meta.url)));
+    verifyNamedWalks(routes, '高三学堂旁、泳池南连与东16校道', roads.walks);
+    surfaceGroups.push(...roads.surface_groups);
+  }
+  if (original.local_revision?.small_ball_gym_rock_mat_v33) {
+    const mat = JSON.parse(readFileSync(new URL('./data/small-ball-gym-rock-mat-v33.json', import.meta.url)));
+    verifyNamedWalks(routes, '小球馆攀岩墙脚', mat.walks);
+    surfaceGroups.push(...mat.surface_groups);
+  }
+  if (original.local_revision?.northwest_senior_road_grass_v33) {
+    const seniorWestRoad = JSON.parse(readFileSync(new URL('./data/northwest-senior-road-grass-v33.json', import.meta.url)));
+    verifyNamedWalks(routes, '高三学堂西侧校道', seniorWestRoad.walks);
+    surfaceGroups.push(...seniorWestRoad.surface_groups);
+  }
   if (surfaceGroups.length) verifyGroundSurfaces(physics, draco, surfaceGroups);
   assert.deepEqual(routes.problems, [], '走线或结构探测未通过');
   console.log(`角色胶囊走测通过 ${routes.completed} 条`);

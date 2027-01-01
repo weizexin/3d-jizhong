@@ -17,11 +17,20 @@ export interface PlayerControllerCallbacks {
 const EYE_HEIGHT = 1.65;
 const WALK_SPEED = 4.4;
 const RUN_SPEED = 9.2;
+const GROUND_ACCELERATION = 36;
+const GROUND_BRAKING = 72;
+const AIR_ACCELERATION = 18;
 const WALK_STEP_RATE = 1.85;
 const RUN_STEP_RATE = 2.45;
 const MIN_STEP_SPEED = 0.12;
 const JUMP_SPEED = 5.4;
+const JUMP_BUFFER_SECONDS = 0.12;
 const GRAVITY = 18;
+const STEP_EYE_DAMPING = 17;
+const MIN_STEP_VERTICAL_SPEED = 1.0;
+const MAX_STEP_EYE_LAG = 0.14;
+// 胶囊比视线高 5 厘米，向下台阶时给低矮门洞预留余量。
+const MAX_STEP_EYE_LIFT = 0.025;
 const SUPPORT_TOLERANCE = 0.24;
 const VOID_DROP_METERS = 1.4;
 const VOID_PROBE_INTERVAL_METERS = 0.5;
@@ -108,6 +117,7 @@ export class PlayerController {
   private lastFallProbeY = Infinity;
   private stepPhase = 0;
   private bobOffset = 0;
+  private stepEyeOffset = 0;
   private readonly reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches ?? false;
 
   private readonly keys = new Set<string>();
@@ -120,11 +130,11 @@ export class PlayerController {
     jump: false,
   };
 
-  /** 虚拟摇杆模拟量 + 平滑后的实际输入 */
+  /** 摄像机的水平坐标系内，x 指向右方，y 指向前方。 */
   private virtualMove = { x: 0, y: 0, sprint: false };
-  private smoothMoveX = 0;
-  private smoothMoveY = 0;
-  private jumpQueued = false;
+  private readonly walkVelocity = new THREE.Vector2();
+  private readonly walkTargetVelocity = new THREE.Vector2();
+  private jumpBuffer = 0;
 
   private dragging = false;
   private lookPointerId: number | null = null;
@@ -261,8 +271,9 @@ export class PlayerController {
     if (mode === this.mode || (mode === 'walk' && !this.walking)) return;
     const previous = this.mode;
     if (previous === 'walk') {
-      this.camera.position.y -= this.bobOffset;
+      this.camera.position.y -= this.bobOffset + this.stepEyeOffset;
       this.bobOffset = 0;
+      this.stepEyeOffset = 0;
       this.stepPhase = 0;
     }
     this.mode = mode;
@@ -402,7 +413,9 @@ export class PlayerController {
 
   /** 触控屏虚拟按键（旧版方向键兼容） */
   setVirtualInput(action: VirtualAction, active: boolean): void {
-    this.virtualInput[action] = active && !this.inputSuspended && !document.hidden;
+    const pressed = active && !this.inputSuspended && !document.hidden;
+    if (action === 'jump' && pressed && !this.virtualInput.jump) this.triggerJump();
+    this.virtualInput[action] = pressed;
   }
 
   /**
@@ -416,15 +429,11 @@ export class PlayerController {
     this.virtualMove.x = clamp(x, -1, 1);
     this.virtualMove.y = clamp(y, -1, 1);
     this.virtualMove.sprint = sprint;
-    if (x === 0 && y === 0) {
-      this.smoothMoveX = 0;
-      this.smoothMoveY = 0;
-    }
   }
 
-  /** 触控跳跃键：排队一次跳跃，着地后立即起跳 */
+  /** 短暂保留落地前的跳跃输入。 */
   triggerJump(): void {
-    if (!this.inputSuspended && !document.hidden) this.jumpQueued = true;
+    if (!this.inputSuspended && !document.hidden) this.jumpBuffer = JUMP_BUFFER_SECONDS;
   }
 
   /** 视角回正：恢复面向中轴牌坊的初始朝向（不改变站立位置） */
@@ -468,7 +477,7 @@ export class PlayerController {
     if (this.grounded) this.rememberSupportedPose();
     if (this.needsWalkRecovery() && !this.recoverWalk()) return;
     this.camera.position.copy(this.playerPos);
-    this.camera.position.y += EYE_HEIGHT + this.bobOffset;
+    this.camera.position.y += EYE_HEIGHT + this.bobOffset + this.stepEyeOffset;
     this.camera.rotation.set(this.pitch, this.yaw, 0, 'YXZ');
   }
 
@@ -625,19 +634,16 @@ export class PlayerController {
   private updateWalk(dt: number): void {
     if (!this.walking) return;
     const { body, collider, controller } = this.walking;
-    // 虚拟摇杆模拟量平滑加减速（帧率无关），与键盘输入自然叠加
-    const smooth = 1 - Math.exp(-12 * dt);
-    this.smoothMoveX += (this.virtualMove.x - this.smoothMoveX) * smooth;
-    this.smoothMoveY += (this.virtualMove.y - this.smoothMoveY) * smooth;
+    const wasGrounded = this.grounded;
 
     const forward =
       (this.isActive('KeyW', 'ArrowUp', 'forward') ? 1 : 0) -
       (this.isActive('KeyS', 'ArrowDown', 'back') ? 1 : 0) +
-      this.smoothMoveY;
+      this.virtualMove.y;
     const strafe =
       (this.isActive('KeyD', 'ArrowRight', 'right') ? 1 : 0) -
       (this.isActive('KeyA', 'ArrowLeft', 'left') ? 1 : 0) +
-      this.smoothMoveX;
+      this.virtualMove.x;
     const running =
       this.keys.has('ShiftLeft') ||
       this.keys.has('ShiftRight') ||
@@ -645,31 +651,33 @@ export class PlayerController {
       this.virtualMove.sprint;
     const speed = (running ? RUN_SPEED : WALK_SPEED) * this.walkSpeedMultiplier;
 
-    let vx = 0;
-    let vz = 0;
-    const magnitude = Math.hypot(forward, strafe);
-    if (magnitude > 0.001) {
-      const scale = Math.min(1, magnitude) / magnitude;
-      const f = forward * scale;
-      const s = strafe * scale;
-      const sin = Math.sin(this.yaw);
-      const cos = Math.cos(this.yaw);
-      vx = (-sin * f + cos * s) * speed;
-      vz = (-cos * f - sin * s) * speed;
+    const scale = speed / Math.max(1, Math.hypot(forward, strafe));
+    const target = this.walkTargetVelocity.set(strafe * scale, forward * scale);
+    const velocity = this.walkVelocity;
+    const braking = target.lengthSq() < velocity.lengthSq() || target.dot(velocity) < 0;
+    const acceleration = wasGrounded ? (braking ? GROUND_BRAKING : GROUND_ACCELERATION) : AIR_ACCELERATION;
+    const change = velocity.distanceTo(target);
+    if (change > 0) {
+      velocity.lerp(target, Math.min(1, acceleration * this.walkSpeedMultiplier * dt / change));
     }
+    // 速度换算到当前朝向，鼠标转头时移动方向即时对齐。
+    const sin = Math.sin(this.yaw);
+    const cos = Math.cos(this.yaw);
+    const vx = cos * velocity.x - sin * velocity.y;
+    const vz = -sin * velocity.x - cos * velocity.y;
 
-    const jump = this.keys.has('Space') || this.virtualInput.jump || this.jumpQueued;
-    if (this.grounded) {
-      if (jump) {
+    if (wasGrounded) {
+      if (this.jumpBuffer > 0) {
         this.velY = JUMP_SPEED;
         this.grounded = false;
-        this.jumpQueued = false;
+        this.jumpBuffer = 0;
       } else {
         this.velY = -2;
       }
     } else {
       this.velY = Math.max(this.velY - GRAVITY * dt, -40);
     }
+    this.jumpBuffer = Math.max(0, this.jumpBuffer - dt);
 
     const desired = { x: vx * dt, y: this.velY * dt, z: vz * dt };
     const playerHandle = collider.handle;
@@ -690,9 +698,21 @@ export class PlayerController {
     };
     body.setNextKinematicTranslation(next);
     this.grounded = controller.computedGrounded();
-    const moved = this.grounded && this.velY <= 0 && magnitude > 0.001
-      ? (movement.x * vx + movement.z * vz) / Math.hypot(vx, vz)
+    const movingSpeed = velocity.length();
+    const moved = this.grounded && this.velY <= 0 && movingSpeed > 0.001
+      ? (movement.x * vx + movement.z * vz) / movingSpeed
       : 0;
+    if (!this.reducedMotion) {
+      // 台阶只缓动镜头高度，角色胶囊立即跟随碰撞台阶。
+      const stepping = wasGrounded && this.grounded && this.velY <= 0 && movingSpeed > MIN_STEP_SPEED;
+      const rise = stepping && Math.abs(movement.y) > MIN_STEP_VERTICAL_SPEED * dt ? movement.y : 0;
+      this.stepEyeOffset = clamp(
+        THREE.MathUtils.damp(this.stepEyeOffset, 0, STEP_EYE_DAMPING, dt) - rise,
+        -MAX_STEP_EYE_LAG,
+        MAX_STEP_EYE_LIFT,
+      );
+      if (Math.abs(this.stepEyeOffset) < 0.0001) this.stepEyeOffset = 0;
+    }
     this.updateStride(dt, moved, speed, running);
   }
 
@@ -784,11 +804,14 @@ export class PlayerController {
     const translation = { x, y: centerY, z };
     this.walking.body.setTranslation(translation, true);
     this.walking.body.setNextKinematicTranslation(translation);
+    this.walkVelocity.set(0, 0);
+    this.jumpBuffer = 0;
     this.velY = 0;
     this.grounded = false;
     this.lastFallProbeY = Infinity;
     this.stepPhase = 0;
     this.bobOffset = 0;
+    this.stepEyeOffset = 0;
     this.playerPos.set(x, feetY, z);
   }
 
@@ -869,6 +892,7 @@ export class PlayerController {
       }
       if (this.mode === 'walk') {
         event.preventDefault();
+        if (event.code === 'Space' && !this.keys.has('Space')) this.triggerJump();
       }
     }
     this.keys.add(event.code);
@@ -886,7 +910,8 @@ export class PlayerController {
     for (const action of Object.keys(this.virtualInput) as VirtualAction[]) {
       this.virtualInput[action] = false;
     }
-    this.jumpQueued = false;
+    this.jumpBuffer = 0;
+    this.walkVelocity.set(0, 0);
     this.setVirtualMove(0, 0, false);
   };
 

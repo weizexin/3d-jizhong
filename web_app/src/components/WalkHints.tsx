@@ -31,6 +31,7 @@ export function WalkHints() {
       {mode === 'walk' ? (
         <>
           <span><kbd>WASD</kbd> 移动</span>
+          <span><kbd>Shift</kbd> 疾跑</span>
           <span><kbd>空格</kbd> 跳跃</span>
           {locked ? (
             <span className="atlas-freelook-active" role="status"><kbd>Esc</kbd> 退出环顾</span>

@@ -20,6 +20,7 @@ globalThis.window = new EventTarget();
 globalThis.window.innerWidth = 1440;
 globalThis.window.innerHeight = 900;
 globalThis.window.performance = performance;
+globalThis.HTMLElement = class HTMLElement extends EventTarget {};
 globalThis.document = Object.assign(new EventTarget(), {
   hidden: false,
   pointerLockElement: null,
@@ -46,7 +47,8 @@ function slab(x, y, z, width, length) {
   return mesh;
 }
 
-async function walkOn(meshes, run) {
+async function walkOn(meshes, run, { reducedMotion = false, dt = 1 / 60 } = {}) {
+  window.matchMedia = () => ({ matches: reducedMotion });
   const physics = await PhysicsWorld.create();
   const group = new THREE.Group();
   for (const mesh of meshes) group.add(mesh);
@@ -70,8 +72,8 @@ async function walkOn(meshes, run) {
     onWalkRecovery: (local) => recovered.push(local),
   });
   const frame = () => {
-    player.update(1 / 60);
-    physics.step(1 / 60);
+    player.update(dt);
+    physics.step(dt);
     player.syncCamera();
   };
   try {
@@ -206,3 +208,148 @@ await walkOn([slab(0, 0, 4, 5, 8)], async ({ player, canvas }) => {
 });
 
 console.log('自由环顾回归通过：默认拖动、主动锁定、模态释放、模式释放、Esc 退出及浏览器拒绝后的拖动回退。');
+
+function key(code, pressed) {
+  dispatch(window, pressed ? 'keydown' : 'keyup', { code });
+}
+
+function advance(frame, count) {
+  for (let i = 0; i < count; i += 1) frame();
+}
+
+const horizontalDistance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+
+await walkOn([slab(0, 0, 0, 50, 50)], ({ player, frame }) => {
+  const move = () => {
+    const start = player.getPose();
+    frame();
+    const end = player.getPose();
+    return { x: end.x - start.x, z: end.z - start.z, distance: horizontalDistance(start, end) };
+  };
+  key('KeyW', true);
+  const firstStep = move();
+  advance(frame, 20);
+  const regular = move();
+  assert(firstStep.distance > 0.005 && firstStep.distance < regular.distance / 3, '按下前进平顺起步');
+  assert(Math.abs(regular.distance * 60 - 4.4) < 0.05 && regular.z < 0, '稳定前进速度和方向');
+
+  key('KeyD', true);
+  advance(frame, 15);
+  const diagonal = move();
+  assert(Math.abs(diagonal.distance - regular.distance) < 0.003, '斜走不额外提速');
+  assert(diagonal.x > 0 && diagonal.z < 0, 'W+D 同步移动两轴');
+
+  key('KeyW', false);
+  advance(frame, 12);
+  const strafe = move();
+  assert(strafe.x > 0.07 && Math.abs(strafe.z) < 0.003, 'D 单独按下时独立右移');
+  key('KeyD', false);
+  key('KeyA', true);
+  advance(frame, 5);
+  assert(move().x < -0.02, '横移方向迅速反转');
+
+  advance(frame, 10);
+  key('ShiftLeft', true);
+  const runningStart = move();
+  assert(runningStart.distance > regular.distance && runningStart.distance < 0.11, 'Shift 平滑提速');
+  advance(frame, 15);
+  const running = move();
+  assert(Math.abs(running.distance * 60 - 9.2) < 0.05, '达到原有疾跑速度');
+  key('ShiftLeft', false);
+  key('KeyA', false);
+  const brake = player.getPose();
+  advance(frame, 9);
+  const stopped = player.getPose();
+  const stoppingDistance = horizontalDistance(brake, stopped);
+  assert(stoppingDistance > 0.3 && stoppingDistance < 0.65, '疾跑松键后短距离停止');
+  advance(frame, 12);
+  assert(horizontalDistance(stopped, player.getPose()) < 0.006, '停止后没有漂移');
+
+  key('KeyW', true);
+  advance(frame, 12);
+  player.setInputSuspended(true);
+  assert(move().distance < 0.006, '打开模态立即清除行走速度');
+  player.setInputSuspended(false);
+  assert(move().distance < 0.006, '关闭模态不沿用旧按键');
+  console.log(JSON.stringify({
+    walkSpeed: Number((regular.distance * 60).toFixed(2)),
+    sprintSpeed: Number((running.distance * 60).toFixed(2)),
+    sprintStoppingDistance: Number(stoppingDistance.toFixed(3)),
+  }));
+});
+
+const distancesByFrameRate = [];
+for (const fps of [30, 120]) {
+  await walkOn([slab(0, 0, 0, 50, 50)], ({ player, frame }) => {
+    const start = player.getPose();
+    player.setVirtualMove(0, 0.5, false);
+    advance(frame, fps);
+    distancesByFrameRate.push(horizontalDistance(start, player.getPose()));
+    player.setVirtualMove(0, 0, false);
+    advance(frame, fps / 2);
+    const stopped = player.getPose();
+    advance(frame, fps / 2);
+    assert(horizontalDistance(stopped, player.getPose()) < 0.006, '摇杆归中后停止');
+  }, { dt: 1 / fps });
+}
+assert(distancesByFrameRate.every((distance) => distance > 2.05 && distance < 2.25), '半程摇杆保留模拟速度');
+assert(Math.abs(distancesByFrameRate[0] - distancesByFrameRate[1]) < 0.04, '低帧与高帧的摇杆行进距离接近');
+
+await walkOn([slab(0, 0, 4, 5, 8)], ({ camera, player, canvas, frame }) => {
+  const touch = { pointerType: 'touch', pointerId: 15, clientX: 410, clientY: 160 };
+  const yaw = player.getPose().yaw;
+  dispatch(canvas, 'pointerdown', touch);
+  dispatch(canvas, 'pointermove', { ...touch, clientX: 475 });
+  assert.equal(player.getPose().yaw, yaw, '左半屏滑动留给移动摇杆');
+  const rightTouch = { ...touch, pointerId: 16, clientX: 900 };
+  dispatch(canvas, 'pointerdown', rightTouch);
+  dispatch(canvas, 'pointermove', { ...rightTouch, clientX: 955, clientY: 125 });
+  frame();
+  assert(player.getPose().yaw < yaw && camera.rotation.x > 0, '右半屏触屏横滑转头、上滑抬头');
+  dispatch(canvas, 'pointerup', rightTouch);
+
+  key('Space', true);
+  eventually(frame, () => player.getPose().y > 0.45);
+  dispatch(window, 'keydown', { code: 'Space', repeat: true });
+  eventually(frame, () => isStanding(player));
+  advance(frame, 40);
+  assert(isStanding(player), '长按空格不连跳');
+
+  key('Space', false);
+  key('Space', true);
+  eventually(frame, () => player.getPose().y > .45);
+  key('Space', false);
+  eventually(frame, () => player.getPose().y < .27);
+  player.triggerJump();
+  eventually(frame, () => isStanding(player));
+  eventually(frame, () => player.getPose().y > .45);
+  player.triggerJump();
+  eventually(frame, () => isStanding(player));
+  advance(frame, 40);
+  assert(isStanding(player), '腾空时太早按下的跳跃在落地前过期');
+});
+
+const stairRise = [];
+for (const reducedMotion of [false, true]) {
+  await walkOn([slab(0, 0, 4, 8, 12), slab(0, .27, 0.5, 8, 3)], ({ camera, player, frame, recovered }) => {
+    key('KeyW', true);
+    let peakEyeStep = 0;
+    let peakPhysicalStep = 0;
+    eventually(() => {
+      const before = player.getPose();
+      const eyeY = camera.position.y;
+      frame();
+      const after = player.getPose();
+      peakEyeStep = Math.max(peakEyeStep, camera.position.y - eyeY);
+      peakPhysicalStep = Math.max(peakPhysicalStep, after.y - before.y);
+    }, () => player.getPose().y > 0.25);
+    assert(peakPhysicalStep > 0.055, JSON.stringify({ peakPhysicalStep, peakEyeStep }));
+    stairRise.push(peakEyeStep);
+    key('KeyW', false);
+    advance(frame, 35);
+    assert(Math.abs(camera.position.y - player.getPose().y - 1.65) < 0.005, '停下后恢复自然眼高');
+    assert.deepEqual(recovered, [], '上台阶不触发安全复位');
+  }, { reducedMotion });
+}
+assert(stairRise[0] < stairRise[1] / 2, JSON.stringify(stairRise));
+console.log(JSON.stringify({ stairEyeStep: stairRise, touchLook: true, diagonalSpeed: true, bufferedJump: true }));
