@@ -938,13 +938,25 @@ try {
   }
   if (original.local_revision?.small_ball_gym_rock_mat_v33) {
     const mat = JSON.parse(readFileSync(new URL('./data/small-ball-gym-rock-mat-v33.json', import.meta.url)));
-    verifyNamedWalks(routes, '小球馆攀岩墙脚', mat.walks);
+    if (original.local_revision.small_ball_gym_rock_fence_v34) {
+      const fence = JSON.parse(readFileSync(new URL('./data/small-ball-gym-rock-fence-v34.json', import.meta.url)));
+      const openWalks = mat.walks.filter(({ name }) => !fence.blocked_crossings.includes(name));
+      assert.equal(mat.walks.length - openWalks.length, fence.blocked_crossings.length);
+      verifyNamedWalks(routes, '小球馆攀岩墙脚', [...openWalks, ...fence.walks]);
+    } else {
+      verifyNamedWalks(routes, '小球馆攀岩墙脚', mat.walks);
+    }
     surfaceGroups.push(...mat.surface_groups);
   }
   if (original.local_revision?.northwest_senior_road_grass_v33) {
     const seniorWestRoad = JSON.parse(readFileSync(new URL('./data/northwest-senior-road-grass-v33.json', import.meta.url)));
     verifyNamedWalks(routes, '高三学堂西侧校道', seniorWestRoad.walks);
     surfaceGroups.push(...seniorWestRoad.surface_groups);
+  }
+  if (original.local_revision?.east11_road_grass_clearance_v34) {
+    const east11 = JSON.parse(readFileSync(new URL('./data/east11-road-grass-clearance-v34.json', import.meta.url)));
+    verifyNamedWalks(routes, '东11旧校道', east11.walks);
+    surfaceGroups.push(...east11.surface_groups);
   }
   if (surfaceGroups.length) verifyGroundSurfaces(physics, draco, surfaceGroups);
   assert.deepEqual(routes.problems, [], '走线或结构探测未通过');

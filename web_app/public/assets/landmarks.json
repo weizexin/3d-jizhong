@@ -8756,6 +8756,65 @@
         529,
         1.6406
       ]
+    },
+    {
+      "id": "new_fine_arts_27",
+      "name": "新美术楼",
+      "category": "art_museum",
+      "zone": "zone_02_campus_modern",
+      "zone_asset": "assets/zones/zone_02_campus_modern.glb",
+      "description": "田径场西北侧的新美术楼，东16校道旁的南段红砖绿瓦建筑，南邻西看台。北邻另一座红砖绿瓦楼。楼体按两期影像估建。",
+      "position": [
+        -115.076,
+        0.06,
+        176.3
+      ],
+      "blender_position": [
+        -115.076,
+        -176.3,
+        0.06
+      ],
+      "camera_pos": [
+        -152,
+        14.2,
+        161.5
+      ],
+      "blender_camera_pos": [
+        -152,
+        -161.5,
+        14.2
+      ],
+      "camera_target": [
+        -115.3,
+        5.5,
+        166
+      ],
+      "blender_camera_target": [
+        -115.3,
+        -166,
+        5.5
+      ],
+      "walk_pos": [
+        -135.5,
+        0.02,
+        173.25
+      ],
+      "blender_walk_pos": [
+        -135.5,
+        -173.25,
+        0.02
+      ],
+      "survey": {
+        "id": 27,
+        "match": "两期俯瞰图与校友标注，体量估建",
+        "map_version": 31,
+        "footprints": [
+          1179675845
+        ]
+      },
+      "search_aliases": [
+        "新美术馆"
+      ]
     }
   ],
   "tour_keyframes": [
@@ -9075,55 +9134,55 @@
   "export_stats": {
     "zone_01_heritage_core.glb": {
       "path": "web_app/public/assets/zones/zone_01_heritage_core.glb",
-      "bytes": 26399484,
-      "size_mb": 25.177,
-      "size_mb_decimal": 26.399,
-      "faces": 1806142,
+      "bytes": 26400900,
+      "size_mb": 25.178,
+      "size_mb_decimal": 26.401,
+      "faces": 1806178,
       "objects": 199,
       "materials_count": 213,
       "draco_enabled": true,
       "max_bytes_limit": 25000000,
       "max_faces_limit": null,
-      "sha256": "4e5decd5a8ad1afe568d8af0410437fbc87ed2e460a8213b80ab24a9d811ef68"
+      "sha256": "7acb53c2f2d489438c3231303c5c35b6f16370cdbaf28c6a418c3960e57d5902"
     },
     "zone_02_campus_modern.glb": {
       "path": "web_app/public/assets/zones/zone_02_campus_modern.glb",
-      "bytes": 17692312,
-      "size_mb": 16.873,
-      "size_mb_decimal": 17.692,
-      "faces": 1005116,
-      "objects": 238,
-      "materials_count": 349,
+      "bytes": 18806476,
+      "size_mb": 17.935,
+      "size_mb_decimal": 18.806,
+      "faces": 1007706,
+      "objects": 242,
+      "materials_count": 355,
       "draco_enabled": true,
       "max_bytes_limit": 25000000,
       "max_faces_limit": null,
-      "sha256": "ca3bce738d5a8c1ba3974c24b8c981b8bc269af9948ea9aa9e0ac07b84fab816"
+      "sha256": "64f48557472f22862b87ba39c16141bf6c44d55c8ca8ff5e295ff08521e771e8"
     },
     "zone_03_foliage.glb": {
       "path": "web_app/public/assets/zones/zone_03_foliage.glb",
-      "bytes": 6391876,
-      "size_mb": 6.096,
-      "size_mb_decimal": 6.392,
-      "faces": 206613,
+      "bytes": 6431752,
+      "size_mb": 6.134,
+      "size_mb_decimal": 6.432,
+      "faces": 206459,
       "objects": 173,
       "materials_count": 33,
       "draco_enabled": true,
       "max_bytes_limit": 15000000,
       "max_faces_limit": 400000,
-      "sha256": "45027643f635fa4b3fa2fc9582c51c20f982dd1dc4f380de74122618e76b7d47"
+      "sha256": "ad712ef5fa548031ac0536713ecbb374be6a27de9d1d8bd20c670ee4beee6f1b"
     },
     "campus_collider.glb": {
       "path": "web_app/public/assets/colliders/campus_collider.glb",
-      "bytes": 4221624,
-      "size_mb": 4.026,
-      "size_mb_decimal": 4.222,
-      "faces": 246780,
-      "objects": 188,
+      "bytes": 5085268,
+      "size_mb": 4.85,
+      "size_mb_decimal": 5.085,
+      "faces": 246958,
+      "objects": 192,
       "materials_count": 0,
       "draco_enabled": true,
       "max_bytes_limit": 8000000,
       "max_faces_limit": 180000,
-      "sha256": "10ef434d12d879252b5aa4c6e8c0e85dcf6595836f6fddaed47db0bde9dd5979"
+      "sha256": "1db75805c8c58ff51d9e5a9810bbe200904d11a29bc920f2cdf6e65a4b366fd9"
     },
     "academies_v50.glb": {
       "bytes": 62290264,
@@ -9175,7 +9234,7 @@
   "local_revision": {
     "grade_two_house": 22,
     "science_hall": 29,
-    "map_version": 33,
+    "map_version": 34,
     "contour_interval_m": 5,
     "grade_two_row_residuals_m": [
       1.023,
@@ -43669,7 +43728,7 @@
           "route_id": "first-07/1",
           "station_range_m": [
             14.9,
-            69.0
+            69
           ],
           "bounds_xz_m": [
             -268.1542,
@@ -43683,7 +43742,7 @@
           "route_id": "pool-crosslink/1",
           "station_range_m": [
             8.5,
-            40.0
+            40
           ],
           "bounds_xz_m": [
             -312.8509,
@@ -43818,6 +43877,147 @@
       },
       "top_y_m": 3.2,
       "source": "沿原操房外梯开二层廊板梯口，为现外梯留净空。梯口两侧补原色扶栏，保留外梯、原栏杆和上落脚点。"
+    },
+    "east16_carriageway_tree_clearance_v34": {
+      "source_node": "Foliage_榕荫_-1_-1_0",
+      "trunk_position_xz_m": [
+        -142.519,
+        135.196
+      ],
+      "removed_faces": 154,
+      "source": "按 v33 三线断面及树干与有效沥青范围对位，清除占现车道的单棵模型植被。"
+    },
+    "east11_road_grass_clearance_v34": {
+      "source": "v33 东11 0.1 米同层断面与原柏油、碰撞投影相交",
+      "windows": [
+        {
+          "route_id": "东11/东段",
+          "bounds_xz_m": [
+            64.2013,
+            -24.222,
+            69.4279,
+            -18.0855
+          ],
+          "grass_removed_m2": 25.518
+        }
+      ]
+    },
+    "small_ball_gym_rock_fence_v34": {
+      "west_segment_xyz_m": {
+        "x": -327.91,
+        "front": 18.75,
+        "back": 37.65,
+        "base": -0.155,
+        "top": 1.08
+      },
+      "gate_endpoints": "未收到，南北既有绕行线保持",
+      "mat_top_y_m": -0.061,
+      "source": "用户现场说明加实拍岩脚定位，材质和栏高为保守估建，围合端点待复核。"
+    },
+    "small_ball_gym_north_road_planter_v34": {
+      "center_xz_m": [
+        -319.089,
+        0.432
+      ],
+      "source": "旧树干位于实际双向车道内。删除同一池的细部、冠叶、旧剪切后残余石座及石座碰撞。既有道路网格保持。",
+      "blocked_surface_before": 241
+    },
+    "small_ball_gym_north_road_shoulder_v34": {
+      "x_m": [
+        -322.45,
+        -316.25
+      ],
+      "source": "依据实际沥青边与周边路基读数补一段贴合缓坡，保持既有沥青和高位道路。"
+    },
+    "fine_arts_27_image_massing_v34": {
+      "reference": "用户标注航拍、两期卫星、反向航拍 01:16–01:18 与 CAD 看台柱轴",
+      "geometry": [
+        {
+          "name": "27 邻近北楼 · 红砖绿顶",
+          "center_xz": [
+            -112.322,
+            143.784
+          ],
+          "heading_deg": -10.76,
+          "roof_width": 14.7,
+          "roof_length": 21.988,
+          "roof_overhang": 0.56,
+          "roof_hip_setback": 1.26,
+          "eave_y": 9.85,
+          "ridge_y": 12.8,
+          "wall_base": 0.06,
+          "foundation_bottom_y": -0.31,
+          "bands_y": [
+            0.8,
+            3.85,
+            7.1
+          ],
+          "reference_plan_outline": [
+            [
+              -117.228,
+              132.419
+            ],
+            [
+              -103.45,
+              134.279
+            ],
+            [
+              -106.57,
+              154.901
+            ],
+            [
+              -121.966,
+              153.142
+            ]
+          ]
+        },
+        {
+          "name": "27 新美术楼 · 南段长楼",
+          "center_xz": [
+            -115.076,
+            176.3
+          ],
+          "heading_deg": -0.749,
+          "roof_width": 18.542,
+          "roof_length": 31.879,
+          "roof_overhang": 0.56,
+          "roof_hip_setback": 1.26,
+          "eave_y": 10.15,
+          "ridge_y": 13.27,
+          "wall_base": 0.06,
+          "foundation_bottom_y": -0.31,
+          "bands_y": [
+            0.8,
+            3.85,
+            7.1
+          ],
+          "reference_plan_outline": [
+            [
+              -124.452,
+              160.481
+            ],
+            [
+              -105.286,
+              160.488
+            ],
+            [
+              -106.325,
+              192.289
+            ],
+            [
+              -124.242,
+              192.121
+            ]
+          ],
+          "south_projection": {
+            "width": 12.9,
+            "length": 6.8,
+            "offset": -0.68,
+            "top_y": 7.6
+          }
+        }
+      ],
+      "unresolved": "北楼牌名和低位口缘待现场核实"
     }
   },
   "horizontal_scale": 1.078,

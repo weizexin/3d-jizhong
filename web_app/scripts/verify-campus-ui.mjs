@@ -35,6 +35,48 @@ function visitResponse(page, view) {
   });
 }
 
+async function verifyTextContribution(page, dialog) {
+  const endpoint = /\/api\/contributions(?:\/.*)?$/;
+  const requests = [];
+  const correction = '这段道路在楼的北侧，接二楼入口。';
+  const receipt = 'test-text-feedback';
+  await page.route(endpoint, async (route) => {
+    const request = route.request();
+    const path = new URL(request.url()).pathname;
+    const createDraft = request.method() === 'POST' && path.endsWith('/api/contributions');
+    requests.push({ method: request.method(), path, payload: createDraft ? request.postDataJSON() : null });
+    if (createDraft) {
+      await route.fulfill({ json: { id: receipt, token: 'test-token' } });
+    } else if (request.method() === 'POST' && path.endsWith(`/api/contributions/${receipt}/complete`)) {
+      await route.fulfill({ json: { id: receipt } });
+    } else {
+      await route.fulfill({ status: 400, json: { error: '意外的投稿请求' } });
+    }
+  });
+  try {
+    await dialog.getByText('可以只提交文字，照片选填。', { exact: false }).waitFor();
+    await dialog.getByRole('button', { name: '提交反馈' }).click();
+    await dialog.getByRole('alert').filter({ hasText: '请填写纠错或补充说明' }).waitFor();
+    assert.deepEqual(requests, []);
+    await dialog.getByRole('textbox', { name: '纠错或补充说明' }).fill(correction);
+    await dialog.getByRole('button', { name: '提交反馈' }).click();
+    await dialog.getByRole('heading', { name: '反馈已提交' }).waitFor();
+    await dialog.getByText(receipt, { exact: true }).waitFor();
+    assert.equal(requests.length, 2, '纯文字反馈只创建和完成稿件');
+    const [created, completed] = requests;
+    assert.equal(created.payload.location, '学生第二餐厅');
+    assert.equal(created.payload.landmarkId, 'student_canteen_two');
+    assert.equal(created.payload.details, correction);
+    assert.equal(created.payload.photoCount, 0);
+    assert.equal(created.payload.allowPhotoDisplay, false);
+    assert(completed.path.endsWith(`/api/contributions/${receipt}/complete`));
+    await dialog.getByRole('button', { name: '完成' }).click();
+    await dialog.waitFor({ state: 'hidden' });
+  } finally {
+    await page.unroute(endpoint);
+  }
+}
+
 async function testMap(name, viewport) {
   const isMobile = viewport === mobile;
   const context = await browser.newContext({ viewport, isMobile, hasTouch: isMobile });
@@ -78,7 +120,7 @@ async function testMap(name, viewport) {
     dialog = page.getByRole('dialog', { name: '补充校园资料' });
     await page.waitForFunction(() => document.querySelector('input[placeholder="例如艺术厅侧门"]')?.value === '学生第二餐厅');
     assert.equal(await dialog.getByPlaceholder('例如艺术厅侧门').inputValue(), '学生第二餐厅');
-    await page.keyboard.press('Escape');
+    await verifyTextContribution(page, dialog);
 
     await page.getByRole('button', { name: '放大' }).click();
     await page.getByRole('button', { name: '查看全校范围' }).click();
@@ -115,7 +157,7 @@ async function testMap(name, viewport) {
       assert(await page.getByRole('button', { name: '放大' }).isVisible());
       await page.screenshot({ path: resolve(output, '平面导览-横屏.png') });
     }
-    console.log(JSON.stringify({ name, searchReadyMs: searchReady, noThreeDRequests: true, cachedReload: true, searchAlias: true, share: true, contributionContext: true, routeDirection: true, onDemandContours: true, sharedContours: true }));
+    console.log(JSON.stringify({ name, searchReadyMs: searchReady, noThreeDRequests: true, cachedReload: true, searchAlias: true, share: true, contributionContext: true, textCorrection: true, routeDirection: true, onDemandContours: true, sharedContours: true }));
     return walkUrl;
   } finally {
     await context.close();
@@ -172,6 +214,17 @@ try {
     await search.fill('18栋');
     await park.getByRole('button', { name: '男生宿舍二区（18 栋）', exact: true }).click();
     assert.equal(new URL(park.url()).searchParams.get('place'), 'boys_dorm_two');
+    const landmarkResponse = await fetch(new URL('assets/landmarks.json', origin));
+    assert(landmarkResponse.ok);
+    const { landmarks } = await landmarkResponse.json();
+    if (landmarks.some(({ id }) => id === 'new_fine_arts_27')) {
+      await search.fill('新美术馆');
+      await park.getByRole('button', { name: '新美术楼', exact: true }).click();
+      assert.equal(new URL(park.url()).searchParams.get('place'), 'new_fine_arts_27');
+      await park.getByRole('heading', { name: '新美术楼', exact: true }).waitFor();
+      console.log(JSON.stringify({ name: '新美术楼', artBuildingAlias: true }));
+    }
+
     await park.getByRole('button', { name: '步行导览' }).click();
     await park.getByRole('button', { name: /逸仙堂(?:左侧|侧边)到寿屏公园/ }).click();
     await park.getByRole('link', { name: /寿屏公园入口/ }).waitFor();

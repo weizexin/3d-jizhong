@@ -1,6 +1,7 @@
-import { BookOpen, Check, ChevronRight, Eye, EyeOff, Image, ImagePlus, Info, Map, MapPinned, Moon, Search, SlidersHorizontal, Sun, Sunrise, Sunset, Volume2, VolumeX, X } from 'lucide-react';
+import { BookOpen, Check, ChevronRight, Eye, EyeOff, Image, Info, Map, MapPinned, MessageSquarePlus, Moon, Pause, Play, Search, SlidersHorizontal, Sun, Sunrise, Sunset, Volume2, VolumeX, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useIsMobile } from '../hooks/useIsMobile';
+import { useBackgroundMusic } from '../hooks/useBackgroundMusic';
 import { ZONE_ORDER, ZONE_SHORT_LABELS } from '../constants';
 import { CAMPUS_ASSET_REVISION } from '../engine/assetUrl';
 import { TIME_OF_DAY_ORDER, TIME_OF_DAY_PRESETS } from '../engine/timeOfDay';
@@ -22,8 +23,9 @@ const ZONE_STATUS_LABEL: Record<ZoneStatus, string> = {
   error: '加载失败',
 };
 
-function ViewSettings({ onClose, onOpenAbout, onChooseReference }: {
+function ViewSettings({ onClose, onOpenAbout, onChooseReference, music }: {
   onClose: () => void; onOpenAbout: () => void; onChooseReference: () => void;
+  music: ReturnType<typeof useBackgroundMusic>;
 }) {
   const timeOfDay = useAppStore((state) => state.timeOfDay);
   const setTimeOfDay = useAppStore((state) => state.setTimeOfDay);
@@ -107,10 +109,36 @@ function ViewSettings({ onClose, onOpenAbout, onChooseReference }: {
         />
       </div>
 
-      <div className="atlas-settings-toggles">
-        <button type="button" className="atlas-button" onClick={toggleAudio} aria-pressed={audioEnabled}>
+      <fieldset className="atlas-settings-field">
+        <legend>声音</legend>
+        <button type="button" className="atlas-button atlas-sound-toggle" onClick={toggleAudio} aria-pressed={audioEnabled}>
           <AudioIcon size={16} aria-hidden="true" /> 环境音
         </button>
+        {music.tracks?.length ? (
+          <div className="atlas-music">
+            <label htmlFor="atlas-music-track">背景音乐</label>
+            <div className="atlas-music-row">
+              <select id="atlas-music-track" value={music.selected?.id ?? ''} onChange={(event) => music.choose(event.currentTarget.value)}>
+                {music.tracks.map((track) => <option key={track.id} value={track.id}>{track.label}</option>)}
+              </select>
+              <button type="button" className="atlas-button" onClick={music.toggle} aria-label={music.active ? '暂停背景音乐' : '播放背景音乐'}>
+                {music.active ? <Pause size={16} aria-hidden="true" /> : <Play size={16} aria-hidden="true" />}
+                {music.active ? '暂停' : '播放'}
+              </button>
+            </div>
+            <div className="atlas-music-volume">
+              <label htmlFor="atlas-music-volume">音乐音量</label>
+              <input id="atlas-music-volume" type="range" min={0} max={1} step={0.05} value={music.volume}
+                aria-valuetext={`${Math.round(music.volume * 100)}%`}
+                onChange={(event) => music.changeVolume(event.currentTarget.valueAsNumber)} />
+            </div>
+            {music.playback === 'loading' ? <p role="status">正在加载音乐…</p> : null}
+            {music.playback === 'error' ? <p role="status">音乐暂时无法播放，请再试一次。</p> : null}
+          </div>
+        ) : null}
+      </fieldset>
+
+      <div className="atlas-settings-toggles">
         <button type="button" className="atlas-button atlas-settings-label-toggle" onClick={toggleLabels} aria-pressed={showLabels}>
           <Eye size={16} aria-hidden="true" /> 地标标签
         </button>
@@ -158,6 +186,7 @@ export function TopBar({ onOpenContribution, onOpenAbout, onChooseReference, onO
   const showLabels = useAppStore((state) => state.showLabels);
   const toggleLabels = useAppStore((state) => state.toggleLabels);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const music = useBackgroundMusic(settingsOpen);
   const settingsButtonRef = useRef<HTMLButtonElement>(null);
   const landmarksOpen = landmarkPanel === 'landmarks';
   const LabelIcon = showLabels ? Eye : EyeOff;
@@ -203,7 +232,7 @@ export function TopBar({ onOpenContribution, onOpenAbout, onChooseReference, onO
             setSettingsOpen(false);
             onOpenContribution();
           }}>
-            <ImagePlus size={17} aria-hidden="true" /> <span>补充资料</span>
+            <MessageSquarePlus size={17} aria-hidden="true" /> <span>补充资料</span>
           </button>
           <button type="button" className="atlas-button atlas-guide-entry" aria-haspopup="dialog" aria-label="使用攻略" onClick={() => {
             setSettingsOpen(false);
@@ -224,7 +253,7 @@ export function TopBar({ onOpenContribution, onOpenAbout, onChooseReference, onO
       {settingsOpen ? (
         <>
           <div className="atlas-menu-backdrop" onClick={closeSettings} aria-hidden="true" />
-          <ViewSettings onClose={closeSettings} onOpenAbout={onOpenAbout} onChooseReference={onChooseReference} />
+          <ViewSettings music={music} onClose={closeSettings} onOpenAbout={onOpenAbout} onChooseReference={onChooseReference} />
         </>
       ) : null}
     </header>

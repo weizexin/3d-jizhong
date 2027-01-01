@@ -79,6 +79,7 @@ export function ProjectAbout({ open, onClose, onContribute }: ProjectAboutProps)
 
           <section className="atlas-project-photo-requests" aria-labelledby="atlas-project-photo-title">
             <h3 id="atlas-project-photo-title">目前最缺的照片和资料</h3>
+            <p>欢迎提供实拍，也欢迎用文字指出地图里需要修正的地方。</p>
             <ul>
               {PHOTO_REQUESTS.map(([place, details]) => (
                 <li key={place}><strong>{place}</strong>　{details}</li>

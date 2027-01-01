@@ -138,7 +138,7 @@ export function ContributionModal({ open, onClose, initialLocation, mapLandmarkI
       setPhotos((current) => [...current, ...accepted]);
     }
     setSelectionError(rejected.length ?
-      `${rejected.join('、')} 未添加。每张照片须大于 0 并且不超过 15 MB。` : '');
+      `未添加 ${rejected.join('、')}。请选择大小在 15 MB 以内的非空图片。` : '');
   };
 
   const close = () => {
@@ -163,7 +163,7 @@ export function ContributionModal({ open, onClose, initialLocation, mapLandmarkI
     const note = details.trim();
     const submittedNickname = nickname.trim();
     if (!note && photos.length === 0) {
-      setError('请填写补充细节或添加照片。');
+      setError('请填写纠错或补充说明，也可以直接添加照片。');
       return;
     }
     const controller = new AbortController();
@@ -207,7 +207,7 @@ export function ContributionModal({ open, onClose, initialLocation, mapLandmarkI
       await sendContribution(`${path}/complete`, { method: 'POST', headers: { Authorization: authorization } }, signal);
       setReceipt(current.id);
       draft.current = null;
-      useAppStore.getState().showToast('补充资料已提交');
+      useAppStore.getState().showToast('反馈已提交');
     } catch (failure) {
       if (!signal.aborted) {
         const expired = draft.current && failure instanceof SubmissionError && [404, 410].includes(failure.status);
@@ -239,13 +239,13 @@ export function ContributionModal({ open, onClose, initialLocation, mapLandmarkI
       {receipt ? (
         <section className="atlas-contribution-receipt">
           <Check size={24} aria-hidden="true" />
-          <h3 ref={successHeading} tabIndex={-1}>补充资料已提交</h3>
+          <h3 ref={successHeading} tabIndex={-1}>反馈已提交</h3>
           <p>提交编号 <span className="break-all font-mono">{receipt}</span></p>
-          <button type="button" className="atlas-button atlas-primary-button" onClick={close}>返回地图</button>
+          <button type="button" className="atlas-button atlas-primary-button" onClick={close}>完成</button>
         </section>
       ) : (
         <form onSubmit={submit}>
-          <p className="atlas-panel-note">你看到的照片和补充细节会提交给校园地图维护者。</p>
+          <p className="atlas-panel-note">发现地点、楼名、楼层、道路走向或坡度有出入，欢迎告诉我们。可以只提交文字，照片选填。</p>
           <fieldset disabled={Boolean(progress)} className="atlas-contribution-fields">
             <label>
               <span>地点 <small>选填</small></span>
@@ -260,12 +260,12 @@ export function ContributionModal({ open, onClose, initialLocation, mapLandmarkI
                   setAttachMapContext(event.currentTarget.checked);
                   invalidateDraft();
                 }} />
-                <span>{mapContext.viewpoint ? '附上当前模型机位，方便维护者复现实拍角度' : '附上地图地标位置'}</span>
+                <span>{mapContext.viewpoint ? '附上当前三维视角，方便定位' : '附上当前地标的位置'}</span>
               </label>
             ) : null}
             <label>
-              <span>补充细节</span>
-              <textarea value={details} maxLength={6000} rows={4} placeholder="说说你看到的情况或建议" onChange={(event) => {
+              <span>纠错或补充说明</span>
+              <textarea value={details} maxLength={6000} rows={4} placeholder="写下哪里有出入、实际是什么样" onChange={(event) => {
                 setDetails(event.currentTarget.value);
                 invalidateDraft();
               }} />
@@ -279,7 +279,7 @@ export function ContributionModal({ open, onClose, initialLocation, mapLandmarkI
                   event.currentTarget.value = '';
                 }} />
               </label>
-              <span id="atlas-photo-limit" className="atlas-panel-note">可多选，每张最多 15 MB</span>
+              <span id="atlas-photo-limit" className="atlas-panel-note">选填，可多选，每张最多 15 MB</span>
             </div>
             {selectionError ? <p className="atlas-contribution-error" role="alert">{selectionError}</p> : null}
             {photos.length ? (
@@ -330,7 +330,7 @@ export function ContributionModal({ open, onClose, initialLocation, mapLandmarkI
           <footer className="atlas-contribution-actions">
             <p role="status" className="atlas-panel-note">{progressText}</p>
             <button type="submit" className="atlas-button atlas-primary-button" disabled={Boolean(progress)}>
-              {progress ? '正在提交' : error ? '重试提交' : '提交资料'}
+              {progress ? '正在提交' : error ? '重新提交' : '提交反馈'}
             </button>
           </footer>
         </form>

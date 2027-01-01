@@ -11,6 +11,7 @@ web_app/node_modules/
 web_app/dist/
 web_app/.vite/
 web_app/public/assets/assets-manifest.json
+web_app/public/assets/bgm/
 web_app/public/assets/optimized/
 
 # Python / Blender 缓存

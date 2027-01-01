@@ -1,4 +1,4 @@
-import { BookOpen, Box, Compass, ImagePlus, Info, Layers, LocateFixed, MapPinned, Minus, Plus, Search } from 'lucide-react';
+import { BookOpen, Box, Compass, Info, Layers, LocateFixed, MapPinned, MessageSquarePlus, Minus, Plus, Search } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type PointerEvent } from 'react';
 import atlas, { type MapLandmark, type WalkingGuide } from 'virtual:campus-map';
 import { getCategoryKey, getCategoryColor, getCategoryLabel } from '../constants';
@@ -391,8 +391,9 @@ export default function CampusMap() {
                       {showParkOutline ? (
                         <button type="button" className="atlas-button" onClick={() => setView(fitMapPoints(shoupingOutline))}>查看公园范围</button>
                       ) : null}
-                      <button type="button" className="atlas-button" onClick={() => setDialog('contribution')} aria-haspopup="dialog">
-                        <ImagePlus size={17} aria-hidden="true" /> 补充资料
+                      <button type="button" className="atlas-button" onClick={() => setDialog('contribution')} aria-haspopup="dialog"
+                        title="补充资料或反馈纠错">
+                        <MessageSquarePlus size={17} aria-hidden="true" /> 补充资料
                       </button>
                     </div>
                   </section>
