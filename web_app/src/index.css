@@ -606,10 +606,22 @@ canvas {
   display: grid;
   gap: 5px;
   margin-bottom: 10px;
-  padding-inline-start: 1.35em;
-  list-style: disc;
+  padding: 0;
+  list-style: none;
 }
 
+.atlas-project-photo-requests li {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 4px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--atlas-line);
+}
+
+.atlas-project-photo-requests li p { grid-column: 1 / -1; font-size: 14px; }
+.atlas-project-photo-requests li button { grid-area: 1 / 2; min-height: 40px; }
+.atlas-project-photo-requests summary { padding: 12px 0; cursor: pointer; font-size: 14px; }
 .atlas-project-photo-requests strong {
   color: var(--atlas-accent);
 }

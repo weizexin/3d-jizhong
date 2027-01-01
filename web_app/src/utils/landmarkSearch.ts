@@ -2,6 +2,9 @@ import { getCategoryKey, getCategoryLabel, getZoneLabel, getZoneMarker } from '.
 import type { Landmark } from '../types';
 
 const LANDMARK_SEARCH_ALIASES: Record<string, readonly string[]> = {
+  xiaoyoumei_art_museum: ['艺术厅', '艺术堂', '藝術堂', '萧友梅艺术厅', '音乐厅', '音乐楼', '白顶楼', '木平台', '临湖木廊'],
+  west_gate_stone: ['西门', '西门转盘'],
+  third_canteen: ['三饭', '三饭堂'],
   grade_two: ['新综合楼', '综合楼'],
   junior_academy: ['旧高二学堂'],
   student_canteen_two: ['二饭', '第二饭堂', '第二食堂'],
@@ -28,4 +31,14 @@ export function matchesLandmark(
     ...(item.search_aliases ?? []),
   ].join(' '));
   return terms.every((term) => text.includes(term));
+}
+
+export function searchRank(item: Pick<Landmark, 'id' | 'name' | 'search_aliases'>, query: string) {
+  if (!query) return 0;
+  const name = normalizeSearch(item.name);
+  const aliases = [...(LANDMARK_SEARCH_ALIASES[item.id] ?? []), ...(item.search_aliases ?? [])].map(normalizeSearch);
+  if (name === query) return 0;
+  if (aliases.includes(query)) return 1;
+  if (name.includes(query)) return 2;
+  return aliases.some(alias => alias.includes(query)) ? 3 : 4;
 }

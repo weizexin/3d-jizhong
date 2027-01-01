@@ -65,11 +65,12 @@ function fileSize(bytes: number): string {
   return bytes < 1024 * 1024 ? `${Math.ceil(bytes / 1024)} KB` : `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
-export function ContributionModal({ open, onClose, initialLocation, mapLandmarkId }: {
+export function ContributionModal({ open, onClose, initialLocation, mapLandmarkId, requestHint }: {
   open: boolean;
   onClose: () => void;
   initialLocation: string;
   mapLandmarkId?: string;
+  requestHint?: string;
 }) {
   const [location, setLocation] = useState('');
   const [details, setDetails] = useState('');
@@ -112,12 +113,12 @@ export function ContributionModal({ open, onClose, initialLocation, mapLandmarkI
       setLocation((value) => value === previous || value === '' ? initialLocation : value);
       rememberedLocation.current = initialLocation;
       const { engine, selectedLandmark } = useAppStore.getState();
-      setMapContext({
+      setMapContext(requestHint ? { landmarkId: mapLandmarkId } : {
         landmarkId: mapLandmarkId ?? selectedLandmark?.id,
         viewpoint: engine?.getCameraViewpoint() ?? undefined,
       });
     }
-  }, [initialLocation, mapLandmarkId, open, receipt]);
+  }, [initialLocation, mapLandmarkId, open, receipt, requestHint]);
 
   const invalidateDraft = () => {
     draft.current = null;
@@ -220,6 +221,8 @@ export function ContributionModal({ open, onClose, initialLocation, mapLandmarkI
     }
   };
 
+  if (!open) return null;
+
   const progressText = progress === 'saving' ? '正在保存资料…' :
     progress ? `正在上传第 ${progress.current} 张，共 ${progress.total} 张…` : '';
 
@@ -245,12 +248,13 @@ export function ContributionModal({ open, onClose, initialLocation, mapLandmarkI
         </section>
       ) : (
         <form onSubmit={submit}>
-          <p className="atlas-panel-note">发现地点、楼名、楼层、道路走向或坡度有出入，欢迎告诉我们。可以只提交文字，照片选填。</p>
+          <p className="atlas-panel-note">{requestHint ?? '发现地点、楼名、楼层、道路走向或坡度有出入，欢迎告诉我们。可以只提交文字，照片选填。'}</p>
           <fieldset disabled={Boolean(progress)} className="atlas-contribution-fields">
             <label>
               <span>地点 <small>选填</small></span>
               <input value={location} maxLength={160} placeholder="例如艺术厅侧门" onChange={(event) => {
                 setLocation(event.currentTarget.value);
+                if (event.currentTarget.value.trim() !== initialLocation) setAttachMapContext(false);
                 invalidateDraft();
               }} />
             </label>
@@ -260,7 +264,7 @@ export function ContributionModal({ open, onClose, initialLocation, mapLandmarkI
                   setAttachMapContext(event.currentTarget.checked);
                   invalidateDraft();
                 }} />
-                <span>{mapContext.viewpoint ? '附上当前三维视角，方便定位' : '附上当前地标的位置'}</span>
+                <span>{mapContext.viewpoint ? '附上当前三维视角，方便定位' : requestHint ? '附上此征集地点的位置' : '附上当前地标的位置'}</span>
               </label>
             ) : null}
             <label>

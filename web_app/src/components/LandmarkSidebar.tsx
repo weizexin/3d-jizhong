@@ -11,7 +11,7 @@ import {
 import { useIsMobile } from '../hooks/useIsMobile';
 import { useAppStore } from '../store/useAppStore';
 import type { Landmark } from '../types';
-import { matchesLandmark, normalizeSearch } from '../utils/landmarkSearch';
+import { matchesLandmark, normalizeSearch, searchRank } from '../utils/landmarkSearch';
 
 export function LandmarkSidebar() {
   const isMobile = useIsMobile();
@@ -41,9 +41,13 @@ export function LandmarkSidebar() {
       if (!matchesLandmark(item, terms)) continue;
       byCategory.get(category)?.push(item);
     }
+    if (searching) {
+      for (const items of byCategory.values()) items.sort((a, b) => searchRank(a, searchQuery) - searchRank(b, searchQuery));
+    }
     return Array.from(byCategory, ([category, items]) => ({ category, items }))
-      .filter(({ items }) => items.length > 0);
-  }, [landmarks, searchQuery]);
+      .filter(({ items }) => items.length > 0)
+      .sort((a, b) => searchRank(a.items[0], searchQuery) - searchRank(b.items[0], searchQuery));
+  }, [landmarks, searchQuery, searching]);
   const matchCount = groups.reduce((count, group) => count + group.items.length, 0);
   const open = landmarkPanel === 'landmarks' && landmarks.length > 0;
 

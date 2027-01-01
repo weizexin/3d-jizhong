@@ -5,7 +5,7 @@ import { getCategoryKey, getCategoryColor, getCategoryLabel } from '../constants
 import { CAMPUS_ASSET_REVISION, resolveAssetUrl } from '../engine/assetUrl';
 import type { CameraViewpoint } from '../types';
 import { campusHref, readCampusLink } from '../utils/campusLink';
-import { matchesLandmark, normalizeSearch } from '../utils/landmarkSearch';
+import { matchesLandmark, normalizeSearch, searchRank } from '../utils/landmarkSearch';
 import { loadTerrainContours, type TerrainContours } from '../utils/terrainContours';
 import { ContributionModal } from './ContributionModal';
 import { CampusGuide } from './CampusGuide';
@@ -27,13 +27,17 @@ const backgroundPng = resolveAssetUrl(`assets/minimap_bg.png?rev=${CAMPUS_ASSET_
 
 const revisions: Record<string, { version: string; text: string }> = {
   flag_platform_basketball: { version: 'v26', text: '六片篮球场、三片羽毛球场和足球场落在同一层，中间疏排种树。' },
-  dorm_building_19: { version: 'v26', text: '篮球场对面低排宿舍的校道和门前场地已接平。' },
+  dorm_building_19: { version: 'v36', text: '校正升旗台对面低排宿舍的门窗、屋面与碰撞。' },
   jianjun_outdoor_basketball: { version: 'v26', text: '根据航拍补齐馆外两排五片篮球场。' },
   grade_two: { version: 'v26', text: '完善首层格栅、悬檐和转角通道，补出青少年邮局。' },
+  west_gate_stone: { version: 'v37', text: '景石放在外侧圆形转盘，斜对后方两栋楼。' },
+  youth_post_office: { version: 'v37', text: '邮局和门岗亭沿路相连，招牌朝校内。' },
+  boys_dorm_two: { version: 'v37', text: '更正为女生宿舍四区，保留旧分享链接。' },
+  xiangshan_hillside_platform_v37: { version: 'v37', text: '文科楼旁的山侧平台为试建，入口和外缘待核对。' },
   gate_paifang: { version: 'v25', text: '从中山广场望向校园牌坊的机位用于启动封面。' },
-  xiaoyoumei_art_museum: { version: 'v24', text: '补了圆馆临湖侧门三级台阶和右折木栈道。' },
+  xiaoyoumei_art_museum: { version: 'v38', text: '调整圆厅和音乐楼的位置，补建楼间连廊和临湖木平台。连廊接入楼层仍待核对。' },
   science_courts: { version: 'v27', text: '三片篮球场和长排球场共用连续水泥坪，场间补刷涂层。' },
-  upper_plaza: { version: 'v27', text: '修整宽梯两侧山坡，保留上层广场与宽梯接道。' },
+  upper_plaza: { version: 'v37', text: '补齐男生三区上层广场铺装、西侧栏杆和第三饭堂窗檐。' },
   terrace_stairs: { version: 'v27', text: '参照等高线重整两侧草坡，保留六跑五平台与中央花坛。' },
 };
 
@@ -102,7 +106,8 @@ export default function CampusMap() {
   const matching = useMemo(() => {
     const search = normalizeSearch(query);
     const terms = search ? search.split(/\s+/) : [];
-    return atlas.landmarks.filter((landmark) => matchesLandmark(landmark, terms));
+    const items = atlas.landmarks.filter((landmark) => matchesLandmark(landmark, terms));
+    return search ? items.sort((a, b) => searchRank(a, search) - searchRank(b, search)) : items;
   }, [query]);
 
   const viewWidth = width / view.zoom;
@@ -228,7 +233,7 @@ export default function CampusMap() {
         <div className="campus-flat-tools">
           <button type="button" className="atlas-button" onClick={() => setDialog('about')}
             aria-label="关于项目" title="关于项目" aria-haspopup="dialog">
-            <Info size={16} aria-hidden="true" /><span className="campus-flat-toolbar-optional">关于项目</span>
+            <Info size={16} aria-hidden="true" /><span className="campus-flat-toolbar-optional">关于项目 · </span>征图
           </button>
           <button type="button" className="atlas-button" onClick={() => setDialog('guide')}
             aria-label="使用攻略" aria-haspopup="dialog">
