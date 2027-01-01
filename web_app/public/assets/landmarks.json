@@ -8528,34 +8528,44 @@
       "zone_asset": "assets/zones/zone_02_campus_modern.glb",
       "description": "浅灰石栏与分向台阶围合圆盘日晷，后方可望见田径场北侧的两层操房。",
       "position": [
-        -74.7,
+        -67,
         -0.073,
-        103.2
+        124
       ],
       "blender_position": [
-        -74.69999694824219,
-        -103.19999694824219,
-        -0.0729999989271164
+        -67,
+        -124,
+        -0.073
       ],
       "camera_pos": [
-        -63.8,
+        -56.1,
         1.83,
-        102.1
+        122.9
       ],
       "blender_camera_pos": [
-        -63.79999923706055,
-        -102.0999984741211,
-        1.8300000429153442
+        -56.1,
+        -122.9,
+        1.83
       ],
       "camera_target": [
-        -83,
+        -75.3,
         2.2,
-        107.1
+        127.9
       ],
       "blender_camera_target": [
-        -83,
-        -107.0999984741211,
-        2.200000047683716
+        -75.3,
+        -127.9,
+        2.2
+      ],
+      "walk_pos": [
+        -61.6,
+        0.013,
+        124
+      ],
+      "blender_walk_pos": [
+        -61.6,
+        -124,
+        0.013
       ]
     },
     {
@@ -9147,7 +9157,7 @@
     },
     "zone_02_campus_modern.glb": {
       "path": "web_app/public/assets/zones/zone_02_campus_modern.glb",
-      "bytes": 18806476,
+      "bytes": 18806500,
       "size_mb": 17.935,
       "size_mb_decimal": 18.806,
       "faces": 1007706,
@@ -9156,7 +9166,7 @@
       "draco_enabled": true,
       "max_bytes_limit": 25000000,
       "max_faces_limit": null,
-      "sha256": "64f48557472f22862b87ba39c16141bf6c44d55c8ca8ff5e295ff08521e771e8"
+      "sha256": "75d231bb2613f06483c42ca5ffc82a5f15cae95ba057d04ce2a09aa29f2a8ad3"
     },
     "zone_03_foliage.glb": {
       "path": "web_app/public/assets/zones/zone_03_foliage.glb",
@@ -9173,7 +9183,7 @@
     },
     "campus_collider.glb": {
       "path": "web_app/public/assets/colliders/campus_collider.glb",
-      "bytes": 5085268,
+      "bytes": 5085292,
       "size_mb": 4.85,
       "size_mb_decimal": 5.085,
       "faces": 246958,
@@ -9182,16 +9192,16 @@
       "draco_enabled": true,
       "max_bytes_limit": 8000000,
       "max_faces_limit": 180000,
-      "sha256": "1db75805c8c58ff51d9e5a9810bbe200904d11a29bc920f2cdf6e65a4b366fd9"
+      "sha256": "31024ada80542a2d5befd78fe3914408f9be633442c87e074f65d5884060885a"
     },
     "academies_v50.glb": {
-      "bytes": 62290264,
-      "size_mb": 59.405,
-      "size_mb_decimal": 62.29,
-      "sha256": "7cfbd4f130f29982f81083c912763da0dbedee90eb53b2130d9dee3dd7c35dcb",
-      "faces": 7121953,
+      "bytes": 64523244,
+      "size_mb": 61.534,
+      "size_mb_decimal": 64.523,
+      "sha256": "38b38de2428a8d5e2fa27be9a138adf2fd5e8db28bb4e1b5aabff4f122eaca9b",
+      "faces": 7112925,
       "objects": 199,
-      "materials_count": 651
+      "materials_count": 652
     },
     "academies_v50_collider.glb": {
       "bytes": 7151848,
@@ -9234,7 +9244,7 @@
   "local_revision": {
     "grade_two_house": 22,
     "science_hall": 29,
-    "map_version": 34,
+    "map_version": 35,
     "contour_interval_m": 5,
     "grade_two_row_residuals_m": [
       1.023,
@@ -44018,6 +44028,37 @@
         }
       ],
       "unresolved": "北楼牌名和低位口缘待现场核实"
+    },
+    "planetarium_lower_ring_surface_v35": {
+      "source": "用户提供航拍 01:12、01:14 和两份既有卫星",
+      "outer_eave_radius_m": 20.508,
+      "original_surface_boundary_radius_m": 18.584,
+      "measured_visible_tile_band_estimate_m": [
+        1.3,
+        2.7
+      ],
+      "recolored_existing_triangles": 768,
+      "removed_inner_tile_rib_triangles": 9028,
+      "note": "保留下檐圆边和上两层，内环用现曲面，灰褐饰面按影像估配。"
+    },
+    "planetarium_sundial_alignment_v35": {
+      "center_xyz_m": [
+        -67,
+        -0.073,
+        124
+      ],
+      "displacement_xyz_m": [
+        7.7,
+        0,
+        20.8
+      ],
+      "outer_platform_y_m": 0.047,
+      "surrounding_visible_paving_y_m": 0.0205,
+      "surrounding_collider_y_m": [
+        0.0123,
+        0.0141
+      ],
+      "source": "以两期俯瞰、标准跑道及看台图纸对位后的隔离试摆。最终相对高度需随场坪复核。"
     }
   },
   "horizontal_scale": 1.078,
