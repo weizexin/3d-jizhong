@@ -362,17 +362,19 @@ function verifyGroundSurfaces(physics, draco, groups) {
       });
     }
     visible.step();
-    for (const { name, points, tolerance, headroom = 10 } of groups) {
+    for (const { name, points, tolerance, headroom = 10, expected_sources: sources } of groups) {
       assert(points.length > 0, name + '缺少取样');
       for (const [x, y, z] of points) {
         const start = y + headroom;
         const hit = visible.castRay(new RAPIER.Ray({ x, y: start, z }, { x: 0, y: -1, z: 0 }), headroom + 2, true);
         const visual = hit && start - hit.timeOfImpact;
+        const source = hit && names.get(hit.collider.handle);
         const ground = physics.raycastGroundY(x, z, start, headroom + 2);
         assert(visual !== null && Math.abs(visual - y) <= tolerance &&
           ground !== null && Math.abs(ground - y) <= tolerance &&
           Math.abs(visual - ground) <= tolerance,
-        `${name} 表面高差 X${x} Z${z} 目标${y} 可见${visual} 碰撞${ground} ${hit && names.get(hit.collider.handle)}`);
+        `${name} 表面高差 X${x} Z${z} 目标${y} 可见${visual} 碰撞${ground} ${source}`);
+        if (sources) assert(sources.includes(source), `${name} 表面来源 X${x} Z${z} 实测 ${source}`);
       }
       console.log(`${name}可见面与碰撞面 ${points.length} 点通过`);
     }
@@ -923,6 +925,11 @@ try {
   if (muzhenPath) {
     verifyNamedWalks(routes, '慕贞堂门前砖铺', muzhenPath.walks);
     surfaceGroups.push({ name: '慕贞堂门前砖铺', points: muzhenPath.paved_checks_xyz_m, tolerance: 0.012, headroom: 0.8 });
+  }
+  if (original.local_revision?.gate_road_cutoff) {
+    const gateRoad = JSON.parse(readFileSync(new URL('./data/gate-road-cutoff-v32.json', import.meta.url)));
+    verifyNamedWalks(routes, '牌坊前交叉口及三门', gateRoad.walks);
+    surfaceGroups.push(...gateRoad.surface_groups);
   }
   if (surfaceGroups.length) verifyGroundSurfaces(physics, draco, surfaceGroups);
   assert.deepEqual(routes.problems, [], '走线或结构探测未通过');
