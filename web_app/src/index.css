@@ -750,6 +750,7 @@ canvas {
   left: var(--atlas-left);
   z-index: 20;
   display: flex;
+  align-items: center;
   gap: 12px;
   padding: 8px 12px;
   border-radius: 8px;
@@ -760,6 +761,17 @@ canvas {
 
 .atlas-walk-hints kbd {
   font-weight: 700;
+}
+
+.atlas-freelook-button {
+  min-height: 30px;
+  padding: 0 8px;
+  border: 1px solid var(--atlas-line);
+  pointer-events: auto;
+}
+
+.atlas-freelook-active {
+  color: var(--atlas-ink);
 }
 
 .atlas-landmark-panel {

@@ -166,8 +166,9 @@ await walkOn([slab(0, 0, 4, 5, 8)], async ({ player, canvas }) => {
 
   player.setFreeLook(true);
   assert.equal(document.pointerLockElement, null, '启用设置后还要由用户点击画面');
-  dispatch(canvas, 'pointerdown', down);
+  assert(player.activateFreeLook());
   assert.equal(document.pointerLockElement, canvas);
+  assert(player.isFreeLookActive());
   const captured = player.getPose().yaw;
   dispatch(document, 'mousemove', { movementX: 36, movementY: -18 });
   assert(player.getPose().yaw < captured, '鼠标锁定后无须按住即可转头');
@@ -201,6 +202,7 @@ await walkOn([slab(0, 0, 4, 5, 8)], async ({ player, canvas }) => {
   assert.equal(document.pointerLockElement, canvas);
   player.setFreeLook(false);
   assert.equal(document.pointerLockElement, null, '关闭自由环顾应立即释放鼠标');
+  assert.equal(player.activateFreeLook(), false);
 });
 
 console.log('自由环顾回归通过：默认拖动、主动锁定、模态释放、模式释放、Esc 退出及浏览器拒绝后的拖动回退。');

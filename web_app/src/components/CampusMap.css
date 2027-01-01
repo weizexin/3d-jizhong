@@ -92,6 +92,18 @@
   pointer-events: none;
 }
 
+.campus-flat-contour-label {
+  fill: #264332;
+  stroke: #f9f6e8;
+  stroke-width: 2px;
+  paint-order: stroke;
+  vector-effect: non-scaling-stroke;
+  dominant-baseline: central;
+  text-anchor: middle;
+  font-weight: 650;
+  pointer-events: none;
+}
+
 .campus-flat-park-outline {
   fill: #3e7048;
   fill-opacity: 0.18;
@@ -315,6 +327,7 @@
   .campus-flat {
     gap: 8px;
     padding-inline: 8px;
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .campus-flat-layout {
@@ -343,6 +356,18 @@
     padding: 5px;
     text-align: center;
     font-size: 11px;
+  }
+}
+
+@media (max-width: 420px) {
+  .campus-flat-toolbar-optional {
+    display: none;
+  }
+
+  .campus-flat-tools > .atlas-button {
+    min-height: 44px;
+    min-width: 44px;
+    justify-content: center;
   }
 }
 

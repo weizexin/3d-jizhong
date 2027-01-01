@@ -2,6 +2,7 @@ import * as THREE from 'three';
 
 interface AccentLightSpec {
   position: [number, number, number];
+  landmark?: string;
   color: string;
   maxIntensity: number;
   distance: number;
@@ -11,7 +12,7 @@ interface AccentLightSpec {
 const ACCENT_SPECS: AccentLightSpec[] = [
   { position: [0, 6.5, 4], color: '#ffb056', maxIntensity: 165, distance: 52 },
   { position: [0, 8.5, -35], color: '#ff9d4a', maxIntensity: 135, distance: 58 },
-  { position: [0, 15.5, -82], color: '#ffad5c', maxIntensity: 230, distance: 68 },
+  { position: [0, 15.5, -82], landmark: 'yixiantang', color: '#ffad5c', maxIntensity: 230, distance: 68 },
 ];
 
 /**
@@ -40,10 +41,11 @@ export class NightAccents {
     }
   }
 
-  applyCampusScale(scale: number): void {
+  applyCampusScale(scale: number, landmarks: readonly { id: string; position: [number, number, number] }[]): void {
     for (const [index, light] of this.lights.entries()) {
-      const [x, y, z] = ACCENT_SPECS[index].position;
-      light.position.set(x * scale, y, z * scale);
+      const { position: [x, y, z], landmark } = ACCENT_SPECS[index];
+      const anchor = landmark && landmarks.find(({ id }) => id === landmark);
+      light.position.set(anchor ? anchor.position[0] : x * scale, y, anchor ? anchor.position[2] : z * scale);
     }
   }
 

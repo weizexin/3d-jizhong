@@ -347,7 +347,7 @@ export class WorldEngine {
 
   private startCampus(data: LandmarksData, physics: PhysicsWorld | null, label: string): void {
     this.data = data;
-    this.nightAccents?.applyCampusScale(data.horizontal_scale ?? 1);
+    this.nightAccents?.applyCampusScale(data.horizontal_scale ?? 1, data.landmarks);
     for (const { id } of data.landmarks) {
       this.projected.push({ id, x: 0, y: 0, distance: 0, visible: false });
     }
@@ -1333,6 +1333,14 @@ export class WorldEngine {
 
   setFreeLook(enabled: boolean): void {
     this.player?.setFreeLook(enabled);
+  }
+
+  activateFreeLook(): boolean {
+    return this.player?.activateFreeLook() ?? false;
+  }
+
+  isFreeLookActive(): boolean {
+    return this.player?.isFreeLookActive() ?? false;
   }
 
   setWalkSpeedMultiplier(multiplier: number): void {

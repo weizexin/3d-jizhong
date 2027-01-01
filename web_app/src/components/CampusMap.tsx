@@ -97,6 +97,8 @@ export default function CampusMap() {
   const drag = useRef<{ id: number; x: number; y: number; started: boolean } | null>(null);
   const moved = useRef(false);
   const contentRef = useRef<HTMLDivElement>(null);
+  const mapRef = useRef<SVGSVGElement>(null);
+  const [mapPixels, setMapPixels] = useState({ width: 0, height: 0 });
   const matching = useMemo(() => {
     const search = normalizeSearch(query);
     const terms = search ? search.split(/\s+/) : [];
@@ -107,6 +109,7 @@ export default function CampusMap() {
   const viewHeight = height / view.zoom;
   const viewX = view.x - viewWidth / 2;
   const viewZ = view.z - viewHeight / 2;
+  const mapScale = Math.min(mapPixels.width / viewWidth, mapPixels.height / viewHeight);
   const activeRevision = selected && revisions[selected.id];
   const showParkOutline = shoupingOutline.length > 0 &&
     (selected?.id === 'shouping_park_entrance' || selected?.id === 'shouping_deck' || guide?.id === 'shouping-park-entry');
@@ -114,6 +117,30 @@ export default function CampusMap() {
   const showLabels = view.zoom >= 5 && !guide;
   const dot = (view.zoom >= 4 ? 5.5 : 6.7) / Math.sqrt(view.zoom);
   const step = (scale: number) => setView((current) => ({ ...current, zoom: keepWithin(current.zoom * scale, 1, 12) }));
+  const contourLabels = useMemo(() => {
+    if (!contoursEnabled || !contours || view.zoom < 4 || !mapScale) return [];
+    const labels: { elevation: number; x: number; z: number }[] = [];
+    const separation = 42 / mapScale;
+    for (const { elevation, points } of contours.contours) {
+      if (elevation % (contours.interval * 5) !== 0 || labels.some((label) => label.elevation === elevation)) continue;
+      const point = points.find(([x, z]) => Math.abs(view.x - x) < viewWidth * 0.36 &&
+        Math.abs(view.z - z) < viewHeight * 0.33 &&
+        labels.every((label) => Math.hypot(label.x - x, label.z - z) > separation));
+      if (point) labels.push({ elevation, x: point[0], z: point[1] });
+    }
+    return labels;
+  }, [contours, contoursEnabled, mapScale, view, viewWidth, viewHeight]);
+
+  useEffect(() => {
+    const element = mapRef.current;
+    if (!element) return;
+    const observer = new ResizeObserver(([entry]) => {
+      const { width, height } = entry.contentRect;
+      setMapPixels({ width, height });
+    });
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
 
   useEffect(() => {
     const href = campusHref({ view: 'map', place: selected?.id, route: guide?.id, reverse, contours: contoursEnabled });
@@ -199,20 +226,23 @@ export default function CampusMap() {
           <div><h1>漫游纪中</h1><p>校园平面图</p></div>
         </div>
         <div className="campus-flat-tools">
-          <button type="button" className="atlas-button" onClick={() => setDialog('about')} aria-haspopup="dialog">
-            <Info size={16} aria-hidden="true" /> 关于项目
+          <button type="button" className="atlas-button" onClick={() => setDialog('about')}
+            aria-label="关于项目" title="关于项目" aria-haspopup="dialog">
+            <Info size={16} aria-hidden="true" /><span className="campus-flat-toolbar-optional">关于项目</span>
           </button>
-          <button type="button" className="atlas-button" onClick={() => setDialog('guide')} aria-haspopup="dialog">
-            <BookOpen size={16} aria-hidden="true" /> 使用攻略
+          <button type="button" className="atlas-button" onClick={() => setDialog('guide')}
+            aria-label="使用攻略" aria-haspopup="dialog">
+            <BookOpen size={16} aria-hidden="true" /><span><span className="campus-flat-toolbar-optional">使用</span>攻略</span>
           </button>
-          <a className="atlas-button atlas-primary-button" href={campusHref({ place: selected?.id })}>
-            <Box size={17} aria-hidden="true" /> 进入三维
+          <a className="atlas-button atlas-primary-button" aria-label="进入三维" href={campusHref({ place: selected?.id })}>
+            <Box size={17} aria-hidden="true" /><span><span className="campus-flat-toolbar-optional">进入</span>三维</span>
           </a>
         </div>
       </header>
       <div className="campus-flat-layout">
         <section className="campus-flat-map" aria-label="校园平面图与缩放">
           <svg
+            ref={mapRef}
             tabIndex={0}
             aria-label="校园地图。方向键平移，加号减号缩放"
             role="img"
@@ -254,6 +284,10 @@ export default function CampusMap() {
                 {contours.contours.map(({ elevation, points }, index) => (
                   <polyline key={index} points={points.map((point) => point.join(',')).join(' ')}
                     strokeWidth={elevation % (contours.interval * 5) === 0 ? 1.4 : 0.7} />
+                ))}
+                {contourLabels.map(({ elevation, x, z }) => (
+                  <text key={elevation} className="campus-flat-contour-label" x={x} y={z}
+                    fontSize={12 / mapScale}>{elevation} 米</text>
                 ))}
               </g>
             ) : null}
@@ -318,7 +352,7 @@ export default function CampusMap() {
           </div>
           {contoursEnabled || contoursError ? (
             <p className="campus-flat-contour-caption" role="status" title={contours?.source}>
-              {contoursError ? '等高线暂时不可用' : contours ? `等高距 ${contours.interval} 米` : '正在加载等高线…'}
+              {contoursError ? '加载失败，点等高线重试' : contours ? `等高距 ${contours.interval} 米` : '正在加载等高线…'}
             </p>
           ) : null}
           <a className="campus-flat-attribution" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">© OpenStreetMap contributors</a>

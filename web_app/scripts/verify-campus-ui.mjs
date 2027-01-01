@@ -125,6 +125,36 @@ async function testMap(name, viewport) {
 try {
   await testMap('桌面', desktop);
   const routeUrl = await testMap('弱网窄屏', mobile);
+  const contourPage = await browser.newPage({ viewport: mobile, isMobile: true, hasTouch: true });
+  try {
+    await contourPage.route('**/terrain_contours.json?*', (route) => route.abort(), { times: 1 });
+    await contourPage.goto(new URL('?view=map&place=yunding_basketball&contours=1', origin).href);
+    await contourPage.getByText('加载失败，点等高线重试', { exact: true }).waitFor();
+    assert(await contourPage.getByRole('link', { name: '进入三维', exact: true }).evaluate((button) => {
+      const bounds = button.getBoundingClientRect();
+      return bounds.right <= window.innerWidth && bounds.width >= 44 && bounds.height >= 44;
+    }), '320px 平面图的三维入口应完整可见');
+    await contourPage.getByRole('button', { name: '使用攻略' }).click();
+    const guide = contourPage.getByRole('dialog', { name: '使用攻略' });
+    await guide.getByText('看地势', { exact: true }).waitFor();
+    await guide.getByRole('button', { name: '关闭使用攻略' }).click();
+    const toggle = contourPage.getByRole('button', { name: '等高线', exact: true });
+    await toggle.click();
+    await contourPage.getByText('等高距 5 米', { exact: true }).waitFor();
+    const elevation = contourPage.locator('.campus-flat-contour-label').filter({ hasText: '25 米' }).first();
+    await elevation.waitFor();
+    assert(await elevation.evaluate((label) => label.getBoundingClientRect().height >= 11),
+      '窄屏等高线标高应可读');
+    await contourPage.screenshot({ path: resolve(output, '平面图-等高线标高.png') });
+    await contourPage.getByRole('button', { name: '查看全校范围' }).click();
+    assert.equal(await contourPage.locator('.campus-flat-contour-label').count(), 0);
+    assert(await contourPage.locator('.campus-flat-contours polyline').first().isVisible());
+    await toggle.click();
+    assert.equal(await contourPage.locator('.campus-flat-contours').count(), 0);
+    console.log(JSON.stringify({ name: '等高线专项', retries: true, zoomLabels: true, enabledAtWholeCampus: true }));
+  } finally {
+    await contourPage.close();
+  }
   const park = await browser.newPage({ viewport: desktop });
   try {
     await park.goto(new URL('?view=map', origin).href);
@@ -193,6 +223,26 @@ try {
     const walking = page.getByRole('button', { name: '步行', exact: true });
     await walking.waitFor({ timeout: 90000 });
     await page.locator('button[aria-pressed=true]').filter({ hasText: '步行' }).waitFor({ timeout: 60000 });
+    const freeLook = page.getByRole('button', { name: '启动自由环顾' });
+    await freeLook.click();
+    const exitHint = page.getByText('退出环顾', { exact: false });
+    await exitHint.waitFor();
+    assert(await page.evaluate(() => document.pointerLockElement?.tagName === 'CANVAS'));
+    await page.screenshot({ path: resolve(output, '步行-自由环顾退出提示.png') });
+    await page.keyboard.press('Escape');
+    let nativeEscape = true;
+    try {
+      await exitHint.waitFor({ state: 'hidden', timeout: 2000 });
+    } catch {
+      nativeEscape = false;
+      await page.evaluate(() => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape' })));
+      await exitHint.waitFor({ state: 'hidden' });
+    }
+    assert(await page.evaluate(() => !document.pointerLockElement));
+    await page.getByRole('button', { name: '恢复拖动' }).click();
+    assert(await freeLook.isVisible());
+    assert.equal(await page.getByRole('button', { name: '恢复拖动' }).count(), 0);
+    console.log(JSON.stringify({ name: '步行自由环顾', shortcut: true, unlock: true, nativeEscape, restoreDrag: true }));
     assert.deepEqual(errors, []);
     console.log(JSON.stringify({ name: '三维', reproducibleViewpoint: true, photoOpacity: true, routeStartWalk: true }));
   } finally {

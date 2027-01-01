@@ -237,6 +237,16 @@ export class PlayerController {
     if (!enabled) this.releasePointerLock();
   }
 
+  activateFreeLook(): boolean {
+    if (!this.canUseFreeLook() || this.inputSuspended || document.hidden) return false;
+    this.requestFreeLook();
+    return true;
+  }
+
+  isFreeLookActive(): boolean {
+    return document.pointerLockElement === this.domElement;
+  }
+
   setInputSuspended(suspended: boolean): void {
     this.inputSuspended = suspended;
     this.controls.enabled = !suspended && this.mode === 'orbit';

@@ -854,6 +854,16 @@ try {
     surfaceGroups.push({ name: '逸仙堂石阶与折返平台', points: yixian.paved_checks_xyz_m,
       tolerance: 0.035, headroom: 0.8 });
   }
+  const shoupingRoad = original.local_revision?.shouping_front_road_clearance_v31;
+  if (shoupingRoad) {
+    verifyNamedWalks(routes, '寿屏堂前东12校道', shoupingRoad.walks);
+    surfaceGroups.push({ name: '寿屏堂前东12校道', points: shoupingRoad.paved_checks_xyz_m,
+      tolerance: 0.12, headroom: 1.8 });
+  }
+  for (const road of original.local_revision?.east_road_paving_v31 ?? []) {
+    verifyNamedWalks(routes, road.name, road.walks);
+    surfaceGroups.push({ name: road.name, points: road.paved_checks_xyz_m, tolerance: 0.04, headroom: 1.2 });
+  }
   const blue = original.local_revision?.planetarium_blue_court_groups_v28;
   if (blue) {
     assert.equal(blue.concrete_platforms_xz_m.length, 2);
@@ -885,6 +895,34 @@ try {
       const ground = physics.raycastGroundY(x, z, y + .24, .65);
       assert(ground !== null && Math.abs(ground - y) < .06, '宿舍和第一饭堂地面接缝：' + [x, y, z]);
     }
+  }
+  const turfSeam = original.local_revision?.staff_dorm_turf_seam_v31;
+  if (turfSeam) {
+    verifyNamedWalks(routes, '教工宿舍草坡缝', turfSeam.walks);
+    surfaceGroups.push({ name: '教工宿舍草坡缝', points: turfSeam.surface_checks_xyz_m, tolerance: 0.065, headroom: 1 });
+    const waterfront = JSON.parse(readFileSync(new URL('./data/waterfront-crossings-v31.json', import.meta.url)));
+    verifyNamedWalks(routes, '湖岸桥面及岸边铺装', waterfront);
+    const entrances = JSON.parse(readFileSync(new URL('./data/building-approaches-v31.json', import.meta.url)));
+    verifyNamedWalks(routes, '楼前台坪与校道接口', entrances);
+  }
+  const plinth = original.local_revision?.sun_memorial_plinth_v31;
+  if (plinth) verifyNamedWalks(routes, '孙中山浮雕基座', plinth.walks);
+  const muzhen = original.local_revision?.muzhen_central_entry_v31;
+  if (muzhen) {
+    verifyNamedWalks(routes, '慕贞堂前门与石阶', muzhen.walks);
+    surfaceGroups.push({ name: '慕贞堂前门与石阶', points: muzhen.surface_checks_xyz_m,
+      tolerance: 0.08, headroom: 1 });
+  }
+  const hallSetback = original.local_revision?.yixian_assembly_setback_v31;
+  if (hallSetback) {
+    verifyNamedWalks(routes, '逸仙堂前坪与两翼连接', hallSetback.walks);
+    surfaceGroups.push({ name: '逸仙堂前坪石铺续接', points: hallSetback.paved_checks_xyz_m,
+      tolerance: 0.025, headroom: 0.65 });
+  }
+  const muzhenPath = original.local_revision?.muzhen_paved_approach_v31;
+  if (muzhenPath) {
+    verifyNamedWalks(routes, '慕贞堂门前砖铺', muzhenPath.walks);
+    surfaceGroups.push({ name: '慕贞堂门前砖铺', points: muzhenPath.paved_checks_xyz_m, tolerance: 0.012, headroom: 0.8 });
   }
   if (surfaceGroups.length) verifyGroundSurfaces(physics, draco, surfaceGroups);
   assert.deepEqual(routes.problems, [], '走线或结构探测未通过');
