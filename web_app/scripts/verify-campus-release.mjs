@@ -963,6 +963,10 @@ try {
     verifyNamedWalks(routes, '日晷石坪', sundial.walks);
     surfaceGroups.push(...sundial.surface_groups);
   }
+  if (original.local_revision?.north_dorm_low_row_detail_alignment_v36) {
+    const lowDormRow = JSON.parse(readFileSync(new URL('./data/north-dorm-low-row-v36.json', import.meta.url)));
+    verifyNamedWalks(routes, '升旗台对面低排宿舍', lowDormRow);
+  }
   if (surfaceGroups.length) verifyGroundSurfaces(physics, draco, surfaceGroups);
   assert.deepEqual(routes.problems, [], '走线或结构探测未通过');
   console.log(`角色胶囊走测通过 ${routes.completed} 条`);
