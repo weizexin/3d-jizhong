@@ -2477,7 +2477,7 @@
     },
     {
       "id": "xiangshan_reading",
-      "name": "香山书房",
+      "name": "香山书房（书香园旁）",
       "category": "library",
       "zone": "zone_02_campus_modern",
       "zone_asset": "assets/zones/academies_v50.glb",
@@ -2496,7 +2496,7 @@
         1.79,
         247.32015
       ],
-      "description": "在高一学堂南侧、高二学堂西侧，临书香园池塘。书房用分格玻璃封窗，窗外可见白石拱桥与绿瓦亭。",
+      "description": "书香园水边较早的一处香山书房。西门旁的综合教学楼可望见书房和书香园，远处是高二学堂。书房的分格玻璃窗面向池塘和白石拱桥。",
       "blender_position": [
         -303.27266,
         -247.32015,
@@ -2531,6 +2531,11 @@
         -290.57274,
         -251.38313,
         0.56
+      ],
+      "search_aliases": [
+        "香山书房旧址",
+        "旧香山书房",
+        "书香园香山书房"
       ]
     },
     {
@@ -6787,12 +6792,12 @@
     },
     {
       "id": "boys_dorm_two",
-      "name": "男生宿舍二区（18 栋）",
+      "name": "女生宿舍四区",
       "category": "residential",
       "zone": "zone_02_campus_modern",
       "survey": {
         "id": 50,
-        "match": "第31版确认图",
+        "match": "宿舍楼顶照片与第一饭堂、哲生广场相邻关系，校友确认",
         "map_version": 31,
         "footprints": [
           630760478
@@ -6801,11 +6806,7 @@
           70.26,
           38.63
         ],
-        "map_footprint_m2": 1155.24,
-        "building_numbers": [
-          18
-        ],
-        "number_match": "校友卫星批注与相邻屋面跨图匹配"
+        "map_footprint_m2": 1155.24
       },
       "position": [
         -180.98542,
@@ -6848,11 +6849,11 @@
         3.0885
       ],
       "zone_asset": "assets/zones/academies_v50.glb",
-      "description": "18 栋位于第一饭堂北端附近。沿宿舍旁校道向南，到第一饭堂一侧可走石阶下到哲生广场。",
+      "description": "第一饭堂对面的整栋 L 形宿舍。短翼正对校道，沿长翼向南可以走到哲生广场。",
       "search_aliases": [
-        "18栋",
-        "男生二区",
-        "男二宿舍"
+        "女生四区",
+        "女四宿舍",
+        "一饭对面宿舍"
       ]
     },
     {
@@ -8825,6 +8826,117 @@
       "search_aliases": [
         "新美术馆"
       ]
+    },
+    {
+      "id": "west_gate_stone",
+      "name": "西门景石",
+      "category": "landscape",
+      "zone": "zone_02_campus_modern",
+      "zone_asset": "assets/zones/academies_v50.glb",
+      "search_aliases": [
+        "蔚为国用",
+        "蔚為國用",
+        "西门",
+        "西门门口"
+      ],
+      "position": [
+        -397.81,
+        0.294,
+        108.82
+      ],
+      "walk_pos": [
+        -397.64,
+        0.1589,
+        106.74
+      ],
+      "camera_pos": [
+        -405,
+        2.32,
+        102.3
+      ],
+      "camera_target": [
+        -395.6,
+        1.58,
+        109.6
+      ],
+      "description": "新综合教学楼西门前的环岛景石，石上题字从右向左为「蔚為國用」。",
+      "blender_position": [
+        -397.81,
+        -108.82,
+        0.294
+      ],
+      "blender_walk_pos": [
+        -397.64,
+        -106.74,
+        0.1589
+      ],
+      "blender_camera_pos": [
+        -405,
+        -102.3,
+        2.32
+      ],
+      "blender_camera_target": [
+        -395.6,
+        -109.6,
+        1.58
+      ]
+    },
+    {
+      "id": "xiangshan_hillside_platform_v37",
+      "name": "香山书房（文科楼旁）",
+      "category": "library",
+      "zone": "zone_02_campus_modern",
+      "zone_asset": "assets/zones/academies_v50.glb",
+      "search_aliases": [
+        "新香山书房",
+        "山坡香山书房",
+        "文科楼香山书房"
+      ],
+      "description": "高三文科楼靠山一侧，位于文理楼间校道转弯处上方。平台为依据遮挡照片和模型坡面估建，入口和主体待实拍复核。",
+      "position": [
+        -358.95000000000005,
+        3.38,
+        -258.4
+      ],
+      "camera_pos": [
+        -339,
+        6.1,
+        -278.2
+      ],
+      "camera_target": [
+        -358.95000000000005,
+        3.8499999999999996,
+        -258.4
+      ],
+      "walk_pos": [
+        -346.4,
+        2.849,
+        -274.4
+      ],
+      "blender_position": [
+        -358.95000000000005,
+        258.4,
+        3.38
+      ],
+      "blender_camera_pos": [
+        -339,
+        278.2,
+        6.1
+      ],
+      "blender_camera_target": [
+        -358.95000000000005,
+        258.4,
+        3.8499999999999996
+      ],
+      "blender_walk_pos": [
+        -346.4,
+        274.4,
+        2.849
+      ],
+      "survey": {
+        "match": "投稿 05-01、文字线索与两条模型提交机位",
+        "estimate": true
+      }
     }
   ],
   "tour_keyframes": [
@@ -9195,21 +9307,21 @@
       "sha256": "31024ada80542a2d5befd78fe3914408f9be633442c87e074f65d5884060885a"
     },
     "academies_v50.glb": {
-      "bytes": 64523272,
-      "size_mb": 61.534,
-      "size_mb_decimal": 64.523,
-      "sha256": "36b398914237fa8cea82c86442ae3cf67b71db099c36fd6fe40fa0cc74c664c4",
-      "faces": 7112925,
-      "objects": 199,
-      "materials_count": 652
+      "bytes": 64588452,
+      "size_mb": 61.596,
+      "size_mb_decimal": 64.588,
+      "sha256": "2f2adfde114db153715aa7a738a9e9106b6bc87cdbfa41b5b981718df5134648",
+      "faces": 7113225,
+      "objects": 200,
+      "materials_count": 665
     },
     "academies_v50_collider.glb": {
-      "bytes": 7151860,
-      "size_mb": 6.821,
-      "size_mb_decimal": 7.152,
-      "sha256": "dd2fd3b1bd9073a614ac4c4a9aa2d8eef78dee670fe7bcb0492546b50418978a",
-      "faces": 582074,
-      "objects": 133,
+      "bytes": 7160332,
+      "size_mb": 6.829,
+      "size_mb_decimal": 7.16,
+      "sha256": "690c9104ebc443cdca860ce22f44bb134f3f872944c6c05ad613f32fa41996ab",
+      "faces": 582122,
+      "objects": 134,
       "materials_count": 0
     }
   },
@@ -9244,7 +9356,7 @@
   "local_revision": {
     "grade_two_house": 22,
     "science_hall": 29,
-    "map_version": 36,
+    "map_version": 37,
     "contour_interval_m": 5,
     "grade_two_row_residuals_m": [
       1.023,
@@ -44125,6 +44237,42 @@
           "移后入口底Y_m": null
         }
       ]
+    },
+    "west_gate_and_stone_v37": {
+      "evidence": "校友夜间实拍局部与两个已归档竣工机位，实体使用现行模型前场和路缘为现场代理；石身、门栏尺寸为据图估建",
+      "stone": "读文为蔚為國用，未拟署款。照片不作为网页材质或素材。",
+      "stone_center_xyz_m": [
+        -397.81,
+        0.294,
+        108.82
+      ],
+      "gate_estimate": "两扇栏门按开启状态贴两侧，门位和形制仍待正射或正面现场照片",
+      "gate_post_centers_xyz_m": [
+        [
+          -374.05,
+          0.155,
+          104.34
+        ],
+        [
+          -374.82,
+          0.188,
+          113.44
+        ]
+      ]
+    },
+    "xiangshan_hillside_platform_v37": {
+      "source": [
+        "投稿 05-01",
+        "用户定位文科楼与上山路之间"
+      ],
+      "bounds_xz_m": [
+        -361.8,
+        -261.9,
+        -356.1,
+        -254.9
+      ],
+      "surface_y_m": 3.38,
+      "unresolved": "平台外缘、标高、主入口与房屋仍需近照。地点与书香园旧址各自独立。"
     }
   },
   "horizontal_scale": 1.078,

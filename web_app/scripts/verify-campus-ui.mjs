@@ -211,9 +211,16 @@ try {
     assert.notEqual(await map.getAttribute('viewBox'), nearView);
     await park.locator('.campus-flat-park-outline').waitFor();
     await park.screenshot({ path: resolve(output, '寿屏公园参考范围.png') });
-    await search.fill('18栋');
-    await park.getByRole('button', { name: '男生宿舍二区（18 栋）', exact: true }).click();
+    await search.fill('女生四区');
+    await park.getByRole('button', { name: '女生宿舍四区', exact: true }).click();
+    await park.getByRole('heading', { name: '女生宿舍四区', exact: true }).waitFor();
     assert.equal(new URL(park.url()).searchParams.get('place'), 'boys_dorm_two');
+    await park.goto(new URL('?view=map&place=boys_dorm_two', origin).href);
+    await park.getByRole('heading', { name: '女生宿舍四区', exact: true }).waitFor();
+    await search.fill('旧香山书房');
+    await park.getByRole('button', { name: '香山书房（书香园旁）', exact: true }).click();
+    assert.equal(new URL(park.url()).searchParams.get('place'), 'xiangshan_reading');
+    console.log(JSON.stringify({ name: '宿舍与书房地标', girlsDormFour: true, oldDormLink: true, gardenLibrary: true }));
     const landmarkResponse = await fetch(new URL('assets/landmarks.json', origin));
     assert(landmarkResponse.ok);
     const { landmarks } = await landmarkResponse.json();
